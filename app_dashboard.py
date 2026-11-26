@@ -1,32 +1,106 @@
 """
 app_dashboard.py
 ================
-Interactive Streamlit Dashboard for Operational Inventory Tracking & Supply Chain Anomaly Detection
+Interactive Streamlit Dashboard for Operational Inventory Tracking,
+Supply Chain Anomaly Detection & Predictive Risk Profiling (v3.0).
 Run: streamlit run app_dashboard.py
 """
 
+import os
+import importlib.util
 import streamlit as st
 import pandas as pd
 import psycopg2
 import plotly.express as px
 
 st.set_page_config(
-    page_title="Operational Inventory Tracking & Anomaly Detection",
+    page_title="Operational Inventory Tracking & Risk Analytics (v3.0)",
     page_icon="📦",
     layout="wide",
 )
 
-# Connect to database
+
+# Connect to database (supports local PostgreSQL & Docker Compose env vars)
 @st.cache_resource
 def get_connection():
-    return psycopg2.connect("host=localhost port=5432 dbname=inventory_db user=postgres password=postgres")
+    conn = psycopg2.connect(
+        host=os.getenv("PGHOST", "localhost"),
+        port=int(os.getenv("PGPORT", "5432")),
+        dbname=os.getenv("PGDATABASE", "inventory_db"),
+        user=os.getenv("PGUSER", "postgres"),
+        password=os.getenv("PGPASSWORD", "postgres"),
+    )
+    conn.autocommit = True
+    return conn
+
+
+def generate_executive_excel_bytes():
+    """Run 06_export_excel.py dynamically and return the generated Excel workbook bytes."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    export_script = os.path.join(base_dir, "06_export_excel.py")
+    spec = importlib.util.spec_from_file_location("export_excel_module", export_script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.create_executive_report()
+
+    report_path = os.path.join(base_dir, "reports", "Executive_Audit_Report.xlsx")
+    with open(report_path, "rb") as f:
+        return f.read(), report_path
+
 
 conn = get_connection()
+if conn.closed:
+    st.cache_resource.clear()
+    conn = get_connection()
+
+# ── Sidebar: Executive Excel Export & Environment Info ─────────
+with st.sidebar:
+    st.header("📊 Executive Reporting (v3.0)")
+    st.caption(
+        "Generate a formatted multi-sheet Excel dossier live from PostgreSQL "
+        "(`v_audit_summary`, `audit_logs`, `physical_counts`)."
+    )
+    if st.button("📥 Generate & Download Executive Excel Report", type="primary", width="stretch"):
+        with st.spinner("Compiling live audit workbook from PostgreSQL..."):
+            excel_bytes, saved_path = generate_executive_excel_bytes()
+            st.session_state["exec_excel_bytes"] = excel_bytes
+            st.success("Report generated: `reports/Executive_Audit_Report.xlsx`")
+
+    if "exec_excel_bytes" in st.session_state:
+        st.download_button(
+            label="⬇️ Download Executive_Audit_Report.xlsx",
+            data=st.session_state["exec_excel_bytes"],
+            file_name="Executive_Audit_Report.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            width="stretch",
+        )
+    else:
+        default_report = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "reports",
+            "Executive_Audit_Report.xlsx",
+        )
+        if os.path.exists(default_report):
+            with open(default_report, "rb") as f:
+                st.download_button(
+                    label="⬇️ Download Latest Saved Report (.xlsx)",
+                    data=f.read(),
+                    file_name="Executive_Audit_Report.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    width="stretch",
+                )
+
+    st.divider()
+    st.markdown(
+        "**Architecture Version:** `v3.0`\n\n"
+        f"**Database Host:** `{os.getenv('PGHOST', 'localhost')}`"
+    )
 
 # ── Title & Header ───────────────────────────────────────────
-st.title("📦 Operational Inventory Tracking & Supply Chain Anomaly Detection")
+st.title("📦 Operational Inventory Tracking & Risk Analytics (v3.0)")
 st.markdown(
-    "**Senior Data Architect Portfolio** — Monitoring Amenities, Chemicals, & Minibar Logistics across German Properties."
+    "**Senior Data Architect Portfolio** — Predictive Risk Scoring, Clean Reorder Forecasting, "
+    "& Real-Time Forensic Auditing across German Properties."
 )
 
 # ── Load Summary KPIs ─────────────────────────────────────────
@@ -69,12 +143,195 @@ col4.metric("Phantom Return Shrinkage", f"€{phantom_loss:,.2f}", delta="11 Aud
 st.divider()
 
 # ── Navigation Tabs ───────────────────────────────────────────
-tab_audit, tab1, tab2, tab3 = st.tabs([
+tab_risk, tab_audit, tab1, tab2, tab3 = st.tabs([
+    "🎯 Risk Profiling & Smart Reorder (v3.0)",
     "🚨 Forensic Audit & Incident Center",
     "📈 Anomaly 1: Month-End Hoarding Spike",
     "🕵️ Anomaly 2: Minibar Phantom Returns Audit",
     "⚠️ Reorder Point & Safety Stock Alerts",
 ])
+
+# ═════════════════════════════════════════════════════════════
+# TAB V3.0: RISK PROFILING & SMART REORDER
+# ═════════════════════════════════════════════════════════════
+with tab_risk:
+    st.subheader("🎯 Predictive Risk Profiling & Clean Baseline Reorder Engine (v3.0)")
+    st.markdown(
+        "Operational risk scoring (`v_department_staff_risk`) combined with hoarding-adjusted "
+        "demand forecasting (`v_clean_reorder_recommendation`) to eliminate inflated safety buffers."
+    )
+
+    df_risk = pd.read_sql("SELECT * FROM v_department_staff_risk;", conn)
+    df_clean_rop = pd.read_sql("SELECT * FROM v_clean_reorder_recommendation;", conn)
+
+    # V3.0 KPI Strip
+    rk1, rk2, rk3, rk4 = st.columns(4)
+    crit_watch_cnt = int((df_risk["risk_category"] == "CRITICAL_WATCHLIST").sum())
+    high_risk_cnt = int((df_risk["risk_category"] == "HIGH_RISK").sum())
+    reorder_now_cnt = int((df_clean_rop["stock_status"] == "REORDER_NOW").sum())
+    overstocked_cnt = int((df_clean_rop["stock_status"] == "OVERSTOCKED").sum())
+
+    rk1.metric("Critical Watchlist Staff", f"{crit_watch_cnt} Actors", delta="Score ≥ 70.0", delta_color="inverse")
+    rk2.metric("High-Risk Actors", f"{high_risk_cnt} Actors", delta="Score 30.0–69.9", delta_color="inverse")
+    rk3.metric("Immediate Reorder SKUs", f"{reorder_now_cnt} Items", delta="Below Clean ROP", delta_color="inverse")
+    rk4.metric("Overstocked SKUs", f"{overstocked_cnt} Items", delta="> 5 Months Supply", delta_color="off")
+
+    st.divider()
+
+    # ── Section 1: Staff & Department Risk Profiling ──────────
+    st.markdown("### 🛡️ Staff & Department Fraud/Hoarding Risk Profiling (`v_department_staff_risk`)")
+
+    risk_filter = st.multiselect(
+        "Filter by Risk Category:",
+        options=["CRITICAL_WATCHLIST", "HIGH_RISK", "NORMAL"],
+        default=["CRITICAL_WATCHLIST", "HIGH_RISK", "NORMAL"],
+        key="v3_risk_cat_filter",
+    )
+    df_risk_view = df_risk[df_risk["risk_category"].isin(risk_filter)] if risk_filter else df_risk
+
+    col_r1, col_r2 = st.columns([1.15, 1.35])
+    with col_r1:
+        df_risk_chart = df_risk_view[df_risk_view["risk_score"] > 0].sort_values("risk_score", ascending=True)
+        fig_risk = px.bar(
+            df_risk_chart,
+            x="risk_score",
+            y="staff_name",
+            orientation="h",
+            color="risk_category",
+            color_discrete_map={
+                "CRITICAL_WATCHLIST": "#d9534f",
+                "HIGH_RISK": "#f0ad4e",
+                "NORMAL": "#5cb85c",
+            },
+            hover_data={
+                "staff_role": True,
+                "property_location": True,
+                "phantom_return_incidents": True,
+                "hoarding_alert_incidents": True,
+                "total_financial_loss_eur": ":,.2f",
+            },
+            labels={
+                "risk_score": "Predictive Risk Score (0–100)",
+                "staff_name": "Staff Member",
+                "risk_category": "Risk Tier",
+            },
+            title="Staff Risk Score Ranking (Phantom Returns + Hoarding Exposure)",
+        )
+        fig_risk.update_layout(xaxis=dict(range=[0, 105]))
+        st.plotly_chart(fig_risk, width="stretch")
+
+    with col_r2:
+        def style_risk_category(val):
+            s = str(val)
+            if s == "CRITICAL_WATCHLIST":
+                return "background-color: #f8d7da; color: #721c24; font-weight: bold;"
+            if s == "HIGH_RISK":
+                return "background-color: #fff3cd; color: #856404; font-weight: bold;"
+            if s == "NORMAL":
+                return "background-color: #d4edda; color: #155724; font-weight: bold;"
+            return ""
+
+        st.dataframe(
+            df_risk_view[[
+                "staff_name",
+                "staff_role",
+                "property_location",
+                "phantom_return_incidents",
+                "hoarding_alert_incidents",
+                "total_financial_loss_eur",
+                "risk_score",
+                "risk_category",
+            ]].style.map(style_risk_category, subset=["risk_category"]),
+            width="stretch",
+            hide_index=True,
+        )
+
+    st.divider()
+
+    # ── Section 2: Clean Reorder Recommendations ──────────────
+    st.markdown("### 📦 Clean Baseline Reorder Recommendations (`v_clean_reorder_recommendation`)")
+    st.info(
+        "💡 **Methodology**: Excludes all `HOARDING_ALERT` spikes when calculating organic daily & monthly demand. "
+        "Notice how legacy reorder thresholds inflated purchasing targets and created excessive overstock capital lockup."
+    )
+
+    col_f1, col_f2 = st.columns([1.2, 1.0])
+    with col_f1:
+        status_filter = st.multiselect(
+            "Filter Reorder Status:",
+            options=["REORDER_NOW", "OVERSTOCKED", "HEALTHY"],
+            default=["REORDER_NOW", "OVERSTOCKED"],
+            key="v3_rop_status_filter",
+        )
+    with col_f2:
+        categories_avail = sorted(df_clean_rop["category_name"].unique().tolist())
+        cat_filter = st.multiselect(
+            "Filter Item Category:",
+            options=categories_avail,
+            default=categories_avail,
+            key="v3_rop_cat_filter",
+        )
+
+    df_rop_filtered = df_clean_rop[
+        (df_clean_rop["stock_status"].isin(status_filter) if status_filter else True)
+        & (df_clean_rop["category_name"].isin(cat_filter) if cat_filter else True)
+    ]
+
+    def style_stock_status(val):
+        s = str(val)
+        if s == "REORDER_NOW":
+            return "background-color: #f8d7da; color: #721c24; font-weight: bold;"
+        if s == "OVERSTOCKED":
+            return "background-color: #fff3cd; color: #856404; font-weight: bold;"
+        if s == "HEALTHY":
+            return "background-color: #d4edda; color: #155724; font-weight: bold;"
+        return ""
+
+    st.dataframe(
+        df_rop_filtered[[
+            "item_code",
+            "item_name",
+            "category_name",
+            "clean_avg_daily_usage",
+            "clean_avg_monthly_usage",
+            "lead_time_days",
+            "legacy_reorder_point",
+            "clean_safety_stock",
+            "clean_reorder_point",
+            "current_qty_on_hand",
+            "estimated_days_of_supply",
+            "stock_status",
+            "suggested_order_qty",
+        ]].style.map(style_stock_status, subset=["stock_status"]),
+        width="stretch",
+        hide_index=True,
+    )
+
+    # Legacy vs Clean ROP Inflation Chart
+    df_rop_diff = df_clean_rop.assign(
+        rop_inflation=(df_clean_rop["legacy_reorder_point"] - df_clean_rop["clean_reorder_point"])
+    ).sort_values("rop_inflation", ascending=False).head(12)
+
+    df_rop_melted = df_rop_diff.melt(
+        id_vars=["item_name"],
+        value_vars=["legacy_reorder_point", "clean_reorder_point"],
+        var_name="Threshold_Type",
+        value_name="Units",
+    )
+    fig_rop = px.bar(
+        df_rop_melted,
+        x="item_name",
+        y="Units",
+        color="Threshold_Type",
+        barmode="group",
+        color_discrete_map={
+            "legacy_reorder_point": "#d9534f",
+            "clean_reorder_point": "#2b5c8f",
+        },
+        title="Legacy Hoarding-Distorted ROP vs. Clean Baseline ROP (Top 12 Affected SKUs)",
+        labels={"item_name": "SKU Item", "Units": "Threshold Units", "Threshold_Type": "Model"},
+    )
+    st.plotly_chart(fig_rop, width="stretch")
 
 # ═════════════════════════════════════════════════════════════
 # TAB 0: FORENSIC AUDIT & INCIDENT CENTER (v2.0)

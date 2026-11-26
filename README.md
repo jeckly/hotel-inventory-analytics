@@ -2,10 +2,11 @@
 > **Enterprise Relational Database Architecture, Data Pipeline, and Anomaly Detection Analytics for Hospitality & Logistics Operations (Amenities, Chemicals, & Minibar)**
 
 [![Database: PostgreSQL 16](https://img.shields.io/badge/Database-PostgreSQL_16-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Python: 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python: 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Dashboard: Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![Version: 2.0](https://img.shields.io/badge/Version-2.0_Forensic_Audit-8A2BE2?logo=git&logoColor=white)]()
-[![Status: Production Ready](https://img.shields.io/badge/Status-Completed-success)]()
+[![Docker: Ready](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
+[![Version: 3.0](https://img.shields.io/badge/Version-3.0_Enterprise_Analytics-8A2BE2?logo=git&logoColor=white)]()
+[![Status: Production Ready](https://img.shields.io/badge/Status-Production_Ready-success)]()
 
 ---
 
@@ -298,6 +299,42 @@ An automated reporting pipeline (`openpyxl` & `psycopg2`) generates C-level audi
 
 ---
 
+## 🚀 Version 3.0: Enterprise Risk Profiling, Automated Testing & Docker Ready
+
+**Version 3.0** elevates the repository into a production-ready enterprise analytics platform by adding predictive risk scoring, hoarding-adjusted replenishment forecasting (`07_risk_and_forecasting.sql`), an isolated database test suite, full Docker containerization, and GitHub Actions CI.
+
+### 1. Predictive Staff & Department Risk Scoring (`v_department_staff_risk`)
+Aggregates `audit_logs`, `transactions`, `users`, and `locations` to assign every operational staff actor a bounded **Risk Score (0.0–100.0)** weighted across critical `PHANTOM_RETURN` shrinkage, `HOARDING_ALERT` frequency, and total monetary exposure (€):
+- **`CRITICAL_WATCHLIST` (Score ≥ 70.0)**: Flags high-exposure actors for mandatory dual-custody audits (e.g., **Claudia Zimmermann — 100.0**, **Petra Schreiber — 97.5**, **Dirk Schwarz — 70.0**, **Monika Lehmann — 70.0**).
+- **`HIGH_RISK` (Score 30.0–69.9)**: **7 actors** exhibiting recurring phantom return patterns or bulk end-of-month requisitions.
+- **`NORMAL` (Score < 30.0)**: **9 compliant/low-risk actors**.
+
+### 2. Clean Baseline Reorder Point Forecasting (`v_clean_reorder_recommendation`)
+Traditional reorder points (`items.reorder_point`) become artificially inflated by month-end hoarding spikes, locking excessive capital in warehouse shelves. `v_clean_reorder_recommendation`:
+- Computes organic **Daily & Monthly Consumption** by **excluding** `HOARDING_ALERT`-flagged transactions.
+- Derives **`clean_safety_stock`** (14-day organic buffer) and **`clean_reorder_point`** (`lead_time_days + 14` days of clean demand).
+- Classifies all 40 active SKUs against live `inventory_stock.qty_on_hand`: **`REORDER_NOW`** (3 urgent SKUs including `AMN-002 Shampoo Bottle 30ml`), **`HEALTHY`** (8 SKUs), and **`OVERSTOCKED`** (29 SKUs exceeding 5 months of organic supply).
+
+### 3. Automated Database Testing Suite (`tests/test_database_automation.py`)
+Built with Python `unittest` and `psycopg2`, every test case runs inside an explicit database transaction rolled back in `tearDown()` (`conn.rollback()`) so production data stays untouched:
+- **Test 1**: Verifies `trg_auto_deduct_stock` accurately decrements `qty_on_hand` on `ISSUE` and blocks overdraw attempts with `Stock Depletion Breach`.
+- **Test 2**: Verifies `trg_audit_anomaly_check` intercepts day-30 `ISSUE` transactions and automatically inserts `HOARDING_ALERT` entries into `audit_logs`.
+- **Test 3**: Verifies `CALL sp_reconcile_physical_inventory(...)` detects shrinkage variance, logs `STOCK_DISCREPANCY`, and aligns `inventory_stock`.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+### 4. Interactive v3.0 BI Dashboard & Live Excel Export (`app_dashboard.py`)
+- New **"🎯 Risk Profiling & Smart Reorder (v3.0)"** tab visualizing risk score rankings, `CRITICAL_WATCHLIST` watchlists, filtered `REORDER_NOW` / `OVERSTOCKED` purchasing tables, and Legacy vs. Clean ROP comparison charts.
+- Sidebar **"📥 Generate & Download Executive Excel Report"** action generating and serving `reports/Executive_Audit_Report.xlsx` live from PostgreSQL.
+
+### 5. Containerized Deployment & CI Validation
+- **`Dockerfile` & `docker-compose.yml`**: One-command multi-container stack (`postgres:15-alpine` + `python:3.11-slim` Streamlit dashboard) that automatically provisions the schema, ingests `mock_data/*.csv`, deploys all triggers/procedures/views, and launches the BI portal.
+- **`.github/workflows/ci_validation.yml`**: GitHub Actions pipeline executing Python syntax/lint validation (`py_compile`, `flake8`), SQL structural checks, and end-to-end PostgreSQL 15 integration tests on every `push` to `main`.
+
+---
+
 ## 🛡️ Recommended Standard Operating Procedures (SOPs)
 
 To safeguard operating margins and eliminate inventory leaks, the following 3 enterprise policies are proposed:
@@ -321,20 +358,32 @@ To safeguard operating margins and eliminate inventory leaks, the following 3 en
 ## 💻 Tech Stack & Project Structure
 
 ```
-cool-pascal/
+hotel-inventory-analytics/
 │
-├── schema_ddl.sql               # PostgreSQL 3NF DDL (Tables, Constraints, Indexes)
-├── import_csv.sql               # Bulk \COPY import script with sequence resets
-├── 04_audit_system.sql          # Forensic Audit Logs, Triggers & Summary View (v2.0)
-├── 05_auto_deduct_trigger.sql   # Real-Time Stock Deduction Engine & Safeguards (v2.1)
-├── 05_reconciliation.sql        # Monthly Stock Opname & Reconciliation Procedure (v2.2)
-├── 06_export_excel.py           # Automated Executive Excel Audit Report Generator
-├── generate_mock_data.py        # Python synthetic data generator (5,389 records)
-├── setup_and_import_postgres.py # Automated DB setup & psycopg2 pipeline
-├── generate_visualizations.py   # High-resolution Seaborn & Matplotlib chart generator
-├── app_dashboard.py             # Interactive Streamlit BI Dashboard
+├── .github/workflows/
+│   └── ci_validation.yml          # GitHub Actions CI (Lint, SQL Validation, DB Unit Tests)
+├── docker/
+│   └── 02_docker_import_csv.sql   # Containerized PostgreSQL bulk CSV seed & sequence resets
+├── tests/
+│   └── test_database_automation.py# Automated unittest + psycopg2 rollback test suite
 │
-├── mock_data/                   # 10 Normalized CSV Datasets
+├── schema_ddl.sql                 # PostgreSQL 3NF DDL (Tables, Constraints, Indexes)
+├── import_csv.sql                 # Bulk \COPY import script with sequence resets
+├── 04_audit_system.sql            # Forensic Audit Logs, Triggers & Summary View (v2.0)
+├── 05_auto_deduct_trigger.sql     # Real-Time Stock Deduction Engine & Safeguards (v2.1)
+├── 05_reconciliation.sql          # Monthly Stock Opname & Reconciliation Procedure (v2.2)
+├── 06_export_excel.py             # Automated Executive Excel Audit Report Generator
+├── 07_risk_and_forecasting.sql    # Predictive Staff Risk & Clean Reorder Views (v3.0)
+├── generate_mock_data.py          # Python synthetic data generator (5,389 records)
+├── setup_and_import_postgres.py   # Automated DB setup & psycopg2 pipeline
+├── generate_visualizations.py     # High-resolution Seaborn & Matplotlib chart generator
+├── app_dashboard.py               # Interactive Streamlit BI Dashboard (v3.0)
+│
+├── Dockerfile                     # Lightweight Python 3.11-slim dashboard container
+├── docker-compose.yml             # One-command Postgres 15 + Streamlit orchestration
+├── requirements.txt               # Minimal production dependencies
+│
+├── mock_data/                     # 10 Normalized CSV Datasets
 │   ├── 01_locations.csv
 │   ├── 02_suppliers.csv
 │   ├── 03_item_categories.csv
@@ -346,7 +395,7 @@ cool-pascal/
 │   ├── 09_transactions.csv
 │   └── 10_transaction_lines.csv
 │
-└── reports/                     # Analytical Visual & Reporting Assets
+└── reports/                       # Analytical Visual & Reporting Assets
     ├── Executive_Audit_Report.xlsx
     ├── hoarding_spike_analysis.png
     └── minibar_audit_analysis.png
@@ -356,30 +405,49 @@ cool-pascal/
 
 ## 🚀 Quickstart & Reproduction Guide
 
-### Prerequisites
-- **PostgreSQL 16+** installed on `localhost:5432` with user `postgres` / password `postgres`.
-- **Python 3.10+**.
+### Option A: One-Command Production Deployment via Docker Compose (Recommended)
+Prerequisites: **Docker Desktop / Docker Engine** with Compose v2.
 
-### 1. Clone & Install Dependencies
 ```bash
 git clone https://github.com/jeckly/hotel-inventory-analytics.git
 cd hotel-inventory-analytics
-pip install pandas numpy psycopg2-binary matplotlib seaborn streamlit plotly
+docker-compose up --build -d
+```
+On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all triggers, stored procedures, and v3.0 views (`04`–`07`). Once healthy, access the dashboard at **`http://localhost:8501`**.
+
+### Option B: Local Development Setup
+
+#### Prerequisites
+- **PostgreSQL 15/16+** running on `localhost:5432` with user `postgres` / password `postgres`.
+- **Python 3.11+**.
+
+#### 1. Clone & Install Dependencies
+```bash
+git clone https://github.com/jeckly/hotel-inventory-analytics.git
+cd hotel-inventory-analytics
+pip install -r requirements.txt
 ```
 
-### 2. Provision Database & Ingest Data
+#### 2. Provision Database, Triggers & Predictive Views
 ```bash
-# Automated single-command setup:
 python setup_and_import_postgres.py
+psql -U postgres -d inventory_db -f 04_audit_system.sql
+psql -U postgres -d inventory_db -f 05_auto_deduct_trigger.sql
+psql -U postgres -d inventory_db -f 05_reconciliation.sql
+psql -U postgres -d inventory_db -f 07_risk_and_forecasting.sql
 ```
-*(Alternatively, execute `schema_ddl.sql` and `import_csv.sql` directly using `psql`)*
 
-### 3. Generate Analytical Visual Reports
+#### 3. Run Automated Database Test Suite & Export Reports
 ```bash
+# Verify triggers & stored procedure cleanly (isolated via rollback)
+python -m unittest discover -s tests -v
+
+# Generate visual charts & multi-sheet Excel dossier
 python generate_visualizations.py
+python 06_export_excel.py
 ```
 
-### 4. Launch the Interactive BI Dashboard
+#### 4. Launch the Interactive BI Dashboard
 ```bash
 streamlit run app_dashboard.py
 ```

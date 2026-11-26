@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: hotel_inventory_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PGUSER:-postgres}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-postgres}
+      POSTGRES_DB: ${PGDATABASE:-inventory_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_inventory:/var/lib/postgresql/data
+      - ./mock_data:/mock_data:ro
+      - ./schema_ddl.sql:/docker-entrypoint-initdb.d/01_schema_ddl.sql:ro
+      - ./docker/02_docker_import_csv.sql:/docker-entrypoint-initdb.d/02_docker_import_csv.sql:ro
+      - ./04_audit_system.sql:/docker-entrypoint-initdb.d/03_audit_system.sql:ro
+      - ./05_auto_deduct_trigger.sql:/docker-entrypoint-initdb.d/04_auto_deduct_trigger.sql:ro
+      - ./05_reconciliation.sql:/docker-entrypoint-initdb.d/05_reconciliation.sql:ro
+      - ./07_risk_and_forecasting.sql:/docker-entrypoint-initdb.d/06_risk_and_forecasting.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-postgres} -d ${PGDATABASE:-inventory_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hotel_inventory_dashboard
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-inventory_db}
+      PGUSER: ${PGUSER:-postgres}
+      PGPASSWORD: ${PGPASSWORD:-postgres}
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./reports:/app/reports
+
+volumes:
+  pgdata_inventory:

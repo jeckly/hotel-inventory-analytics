@@ -1,0 +1,130 @@
+name: CI Validation — Python, SQL & Automated DB Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-and-sql-validation:
+    name: Python Syntax, Lint & SQL Structure Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install lint dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8
+
+      - name: Python syntax compilation check (py_compile)
+        run: |
+          python -m py_compile \
+            06_export_excel.py \
+            app_dashboard.py \
+            generate_mock_data.py \
+            generate_visualizations.py \
+            setup_and_import_postgres.py \
+            tests/test_database_automation.py
+
+      - name: Python static check with flake8 (syntax & undefined names)
+        run: |
+          flake8 06_export_excel.py app_dashboard.py tests/ \
+            --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Verify SQL scripts structure and completeness
+        run: |
+          python - << 'EOF'
+          import os
+
+          required_sql = {
+              "schema_ddl.sql": ["CREATE TABLE locations", "CREATE TABLE transactions", "CREATE TABLE transaction_lines", "CREATE TABLE inventory_stock"],
+              "04_audit_system.sql": ["CREATE TABLE audit_logs", "CREATE TRIGGER trg_audit_anomaly_check", "CREATE OR REPLACE VIEW v_audit_summary"],
+              "05_auto_deduct_trigger.sql": ["CREATE TRIGGER trg_auto_deduct_stock", "fn_auto_deduct_stock"],
+              "05_reconciliation.sql": ["CREATE TABLE physical_counts", "CREATE OR REPLACE PROCEDURE sp_reconcile_physical_inventory"],
+              "07_risk_and_forecasting.sql": ["CREATE OR REPLACE VIEW v_department_staff_risk", "CREATE OR REPLACE VIEW v_clean_reorder_recommendation"],
+              "docker/02_docker_import_csv.sql": ["COPY locations", "COPY transaction_lines", "setval("],
+          }
+
+          for path, markers in required_sql.items():
+              assert os.path.exists(path), f"Missing required SQL file: {path}"
+              with open(path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              assert len(content.strip()) > 0, f"Empty SQL file: {path}"
+              for marker in markers:
+                  assert marker in content, f"Missing expected SQL construct '{marker}' in {path}"
+              print(f"[OK] Verified SQL structure: {path}")
+          EOF
+
+  postgres-integration-suite:
+    name: PostgreSQL 15 End-to-End Trigger & Unit Test Suite
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: inventory_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies & PostgreSQL client
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Provision schema, load mock CSVs & deploy SQL modules
+        env:
+          PGPASSWORD: postgres
+        run: |
+          python setup_and_import_postgres.py
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 04_audit_system.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 05_auto_deduct_trigger.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 05_reconciliation.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 07_risk_and_forecasting.sql
+
+      - name: Run automated database unittest suite
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: inventory_db
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Verify Executive Excel report generation
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGDATABASE: inventory_db
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          python 06_export_excel.py
+          test -f reports/Executive_Audit_Report.xlsx
