@@ -4,8 +4,9 @@
 [![Database: PostgreSQL 16](https://img.shields.io/badge/Database-PostgreSQL_16-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Python: 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Dashboard: Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![FastAPI: 0.165](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](api/main.py)
 [![Docker: Ready](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
-[![Version: 3.0](https://img.shields.io/badge/Version-3.0_Enterprise_Analytics-8A2BE2?logo=git&logoColor=white)]()
+[![Version: 4.0](https://img.shields.io/badge/Version-4.0_Cryptographic_%26_API-8A2BE2?logo=git&logoColor=white)]()
 [![Status: Production Ready](https://img.shields.io/badge/Status-Production_Ready-success)]()
 
 ---
@@ -335,6 +336,73 @@ python -m unittest discover -s tests -v
 
 ---
 
+## 🔐 Version 4.0: Cryptographic Audit Ledger, Statistical Fraud Forensics & REST API
+
+**Version 4.0** upgrades the platform to **Enterprise Architecture** by introducing an immutable SHA-256 hash-chained ledger inside PostgreSQL (`08_cryptographic_ledger.sql`), statistical fraud forensics via Benford's Law & MAD Modified Z-Score (`analytics/forensic_math.py`), a secured FastAPI REST microservice (`api/main.py`), and `EXPLAIN ANALYZE` query tuning (`09_performance_tuning.sql`).
+
+### End-to-End Enterprise Architecture
+
+```mermaid
+flowchart LR
+    subgraph DB["PostgreSQL 16 Cryptographic Core"]
+        T["transactions / transaction_lines"] -->|"BEFORE/AFTER Triggers"| AL["audit_logs (SHA-256 Hash Chain)"]
+        AL -->|"BEFORE UPDATE/DELETE"| TG["trg_prevent_audit_tampering (Immutable)"]
+        AL -->|"fn_verify_audit_chain()"| VC["Chain Integrity Auditor"]
+        T -->|"Composite Covering Indexes"| MV["mv_executive_kpi_cache"]
+        T -->|"Hoarding-Filtered Views"| VW["v_department_staff_risk / v_clean_reorder_recommendation"]
+    end
+
+    subgraph MATH["Statistical Forensics (Python / NumPy)"]
+        DB -->|"ISSUE & Minibar RETURN"| FM["analytics/forensic_math.py"]
+        FM --> BL["Benford's Law Chi-Square & MAD"]
+        FM --> MZ["Modified Z-Score (|M_i| > 3.5)"]
+    end
+
+    subgraph SERVING["Serving Layer (Docker Compose)"]
+        VC & VW & FM -->|"X-API-Key Protected JSON"| API["FastAPI Microservice (:8000)"]
+        DB & FM -->|"Interactive Analytics & Excel"| UI["Streamlit v4.0 Dashboard (:8501)"]
+    end
+```
+
+### 1. Cryptographic Tamper-Evident Audit Ledger (`08_cryptographic_ledger.sql`)
+- Activates **`pgcrypto`** and augments `audit_logs` with `prev_hash` and `row_hash` (`VARCHAR(64)`).
+- Backfilled all **1,036 historical audit rows** sequentially starting from `GENESIS_BLOCK_0000`, computing deterministic SHA-256 digests (`fn_compute_audit_row_hash`) across `prev_hash | transaction_id | item_id | flag_type | discrepancy_amount | log_timestamp`.
+- Enforces append-only immutability via **`trg_prevent_audit_tampering`** (`BEFORE UPDATE OR DELETE`), raising `SECURITY VIOLATION: audit_logs is an immutable append-only cryptographic ledger!`.
+- Live verification via `SELECT * FROM fn_verify_audit_chain();` confirms **`is_valid = TRUE`** across all **1,036 records** (`broken_at_log_id = NULL`).
+
+### 2. Statistical Fraud Forensics: Benford's Law & MAD Z-Score (`analytics/forensic_math.py`)
+Executed across **2,471** `ISSUE` / `RETURN` transaction lines (`2,408` Benford samples across `ISSUE` + Minibar `RETURN`):
+
+| Signal Analyzed | Sample Size ($N$) | Pearson $\chi^2$ ($df=8$) | Critical $\chi^2_{0.05}$ | Benford MAD (Nigrini) | Conformity Verdict |
+|---|---:|---:|---:|---:|:---|
+| **Monetary Amounts (€ EUR)** | 2,408 | **7.7211** | 15.5073 | **0.004902** (*Close Conformity*) | `CONFORMING` |
+| **Requisition Quantities (Units)** | 2,408 | **375.1017** | 15.5073 | **0.034677** (*Non-Conformity*) | `NON_CONFORMING_SUSPICIOUS` |
+
+- **Forensic Interpretation**: Unit prices naturally dilute leading digits into a conforming distribution (`χ² = 7.72`), whereas raw unit quantities expose artificial digit skew (**375.10** $\chi^2$ — digits `3` & `4` spiked by `30–49` unit bulk hoarding rules while digit `1` dropped to `15.03%` vs. `30.10%` expected).
+- **Modified Z-Score (`|M_i| > 3.5`)**: Detected **71 statistical outlier lines (2.87%)** resistant to extreme-spike mean distortion, peaking at **`|M_i| = 40.47`** (`Engineering` requisitioning 88 units of `MNB-011 Gummy Bears`).
+
+### 3. Production FastAPI REST Microservice (`api/main.py`)
+Secured with `X-API-Key` header authentication (`AUDIT_API_KEY`, default `hotel-audit-dev-key-2026`) and Pydantic response schemas:
+
+| Method & Endpoint | Auth | Data Source / Execution | Purpose |
+|---|:---:|---|---|
+| `GET /health` | Public | `SELECT 1;` | Liveness & PostgreSQL connectivity probe |
+| `GET /api/v1/audit/verify-chain` | `X-API-Key` | `fn_verify_audit_chain()` | Real-time SHA-256 ledger integrity check |
+| `GET /api/v1/risk/staff` | `X-API-Key` | `v_department_staff_risk` | Staff risk profiles (supports `?category=CRITICAL_WATCHLIST`) |
+| `GET /api/v1/forensics/benford` | `X-API-Key` | `analytics.forensic_math` | Live Benford's Law & Chi-Square diagnostics |
+
+### 4. Query Performance Tuning & `EXPLAIN ANALYZE` Benchmark (`09_performance_tuning.sql`)
+Added covering composite indexes (`INCLUDE` clauses enabling Index-Only Scans), a partial `ISSUE` index, and materialized cache `mv_executive_kpi_cache` with concurrent refresh `fn_refresh_executive_kpi_cache()`. Measured via `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` (`scripts/benchmark_queries.py`):
+
+| Benchmark Workload | Before (ms) | After (ms) | Before Buffers | After Buffers | Buffer Reduction |
+|---|---:|---:|---:|---:|---:|
+| **Q1**: Month-End Hoarding Breakdown *(50% row selectivity)* | 3.815 | 4.074 | 58 | 58 | 0.0% *(Seq Hash Join)* |
+| **Q2**: SKU Consumption Rollup (`idx_txnlines_item_txn_cov`) | 0.520 | 0.446 | 61 | **20** | **-67.2%** |
+| **Q3**: Live Audit Summary Aggregation (`audit_logs` join) | 3.036 | 2.176 | 3,228 | **2,070** | **-35.9%** |
+| **Q4**: Materialized KPI Cache Read (`mv_executive_kpi_cache`) | 3.036 | **0.011** | 3,228 | **1** | **-99.97%** (~276x faster) |
+
+---
+
 ## 🛡️ Recommended Standard Operating Procedures (SOPs)
 
 To safeguard operating margins and eliminate inventory leaks, the following 3 enterprise policies are proposed:
@@ -361,12 +429,22 @@ To safeguard operating margins and eliminate inventory leaks, the following 3 en
 hotel-inventory-analytics/
 │
 ├── .github/workflows/
-│   └── ci_validation.yml          # GitHub Actions CI (Lint, SQL Validation, DB Unit Tests)
+│   └── ci_validation.yml          # GitHub Actions CI (Flake8, SQL Validation, DB & API Tests)
+├── analytics/
+│   ├── __init__.py
+│   └── forensic_math.py           # Benford's Law & MAD Modified Z-Score Forensics (v4.0)
+├── api/
+│   ├── __init__.py
+│   └── main.py                    # Secured FastAPI REST Microservice (:8000) (v4.0)
 ├── docker/
 │   └── 02_docker_import_csv.sql   # Containerized PostgreSQL bulk CSV seed & sequence resets
+├── scripts/
+│   └── benchmark_queries.py       # EXPLAIN (ANALYZE, BUFFERS) Before/After Benchmark (v4.0)
 ├── tests/
-│   └── test_database_automation.py# Automated unittest + psycopg2 rollback test suite
+│   ├── test_database_automation.py# v3.0 Trigger & Stored Procedure tests (rollback isolated)
+│   └── test_v4_enterprise.py      # v4.0 Ledger Tamper, Forensics & FastAPI tests
 │
+├── .flake8                        # Shared CI linter configuration (max-line-length = 120)
 ├── schema_ddl.sql                 # PostgreSQL 3NF DDL (Tables, Constraints, Indexes)
 ├── import_csv.sql                 # Bulk \COPY import script with sequence resets
 ├── 04_audit_system.sql            # Forensic Audit Logs, Triggers & Summary View (v2.0)
@@ -374,14 +452,16 @@ hotel-inventory-analytics/
 ├── 05_reconciliation.sql          # Monthly Stock Opname & Reconciliation Procedure (v2.2)
 ├── 06_export_excel.py             # Automated Executive Excel Audit Report Generator
 ├── 07_risk_and_forecasting.sql    # Predictive Staff Risk & Clean Reorder Views (v3.0)
+├── 08_cryptographic_ledger.sql    # pgcrypto SHA-256 Chain & Immutability Triggers (v4.0)
+├── 09_performance_tuning.sql      # Composite Covering Indexes & Materialized View Cache (v4.0)
 ├── generate_mock_data.py          # Python synthetic data generator (5,389 records)
 ├── setup_and_import_postgres.py   # Automated DB setup & psycopg2 pipeline
-├── generate_visualizations.py     # High-resolution Seaborn & Matplotlib chart generator
-├── app_dashboard.py               # Interactive Streamlit BI Dashboard (v3.0)
+├── generate_visualizations.py   # High-resolution Seaborn & Matplotlib chart generator
+├── app_dashboard.py               # Interactive Streamlit BI Dashboard (v4.0)
 │
-├── Dockerfile                     # Lightweight Python 3.11-slim dashboard container
-├── docker-compose.yml             # One-command Postgres 15 + Streamlit orchestration
-├── requirements.txt               # Minimal production dependencies
+├── Dockerfile                     # Lightweight Python 3.11-slim container (API & Dashboard)
+├── docker-compose.yml             # One-command Postgres 15 + FastAPI + Streamlit stack
+├── requirements.txt               # Lightweight CPU-only dependencies
 │
 ├── mock_data/                     # 10 Normalized CSV Datasets
 │   ├── 01_locations.csv
@@ -395,8 +475,10 @@ hotel-inventory-analytics/
 │   ├── 09_transactions.csv
 │   └── 10_transaction_lines.csv
 │
-└── reports/                       # Analytical Visual & Reporting Assets
+└── reports/                       # Analytical Visual, JSON & Excel Assets
+    ├── benchmark_results.json
     ├── Executive_Audit_Report.xlsx
+    ├── forensic_math_summary.json
     ├── hoarding_spike_analysis.png
     └── minibar_audit_analysis.png
 ```
@@ -413,7 +495,9 @@ git clone https://github.com/jeckly/hotel-inventory-analytics.git
 cd hotel-inventory-analytics
 docker-compose up --build -d
 ```
-On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all triggers, stored procedures, and v3.0 views (`04`–`07`). Once healthy, access the dashboard at **`http://localhost:8501`**.
+On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.0 triggers, stored procedures, cryptographic ledger, indexes, and views (`04`–`09`).
+- **Streamlit Dashboard**: **`http://localhost:8501`**
+- **FastAPI Docs (Swagger UI)**: **`http://localhost:8000/docs`**
 
 ### Option B: Local Development Setup
 
@@ -428,30 +512,37 @@ cd hotel-inventory-analytics
 pip install -r requirements.txt
 ```
 
-#### 2. Provision Database, Triggers & Predictive Views
+#### 2. Provision Database, Triggers, Ledger & Indexes
 ```bash
 python setup_and_import_postgres.py
 psql -U postgres -d inventory_db -f 04_audit_system.sql
 psql -U postgres -d inventory_db -f 05_auto_deduct_trigger.sql
 psql -U postgres -d inventory_db -f 05_reconciliation.sql
 psql -U postgres -d inventory_db -f 07_risk_and_forecasting.sql
+psql -U postgres -d inventory_db -f 08_cryptographic_ledger.sql
+psql -U postgres -d inventory_db -f 09_performance_tuning.sql
 ```
 
-#### 3. Run Automated Database Test Suite & Export Reports
+#### 3. Run Automated Tests, Forensics & EXPLAIN Benchmark
 ```bash
-# Verify triggers & stored procedure cleanly (isolated via rollback)
+# Lint & execute full v3 + v4 test suite (isolated via rollback)
+flake8 06_export_excel.py app_dashboard.py analytics/ api/ scripts/ tests/
 python -m unittest discover -s tests -v
 
-# Generate visual charts & multi-sheet Excel dossier
-python generate_visualizations.py
+# Run Benford/MAD analytics, EXPLAIN benchmark, and Excel export
+python analytics/forensic_math.py
+python scripts/benchmark_queries.py
 python 06_export_excel.py
 ```
 
-#### 4. Launch the Interactive BI Dashboard
+#### 4. Launch REST API & Interactive BI Dashboard
 ```bash
+# Terminal 1: FastAPI Microservice
+uvicorn api.main:app --reload --port 8000
+
+# Terminal 2: Streamlit Dashboard
 streamlit run app_dashboard.py
 ```
-The dashboard will open automatically in your browser at `http://localhost:8501`.
 
 ---
 
