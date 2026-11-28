@@ -6,8 +6,20 @@
 [![Dashboard: Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![FastAPI: 0.165](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](api/main.py)
 [![Docker: Ready](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
-[![Version: 4.0](https://img.shields.io/badge/Version-4.0_Cryptographic_%26_API-8A2BE2?logo=git&logoColor=white)]()
+[![Version: 4.1](https://img.shields.io/badge/Version-4.1_Executive_Decision_Support-8A2BE2?logo=git&logoColor=white)]()
 [![Status: Production Ready](https://img.shields.io/badge/Status-Production_Ready-success)]()
+
+---
+
+## 👔 60-Second Value Brief for HRD, Finance & General Management
+
+| Stakeholder Question | Business Answer Verified by Live System |
+|---|---|
+| **How much cash is leaking?** | **€72,067.03** flagged across **1,036 verified incidents** (6 months): €70,906.73 month-end hoarding, €905.90 minibar phantom returns, €254.40 stock-opname shrinkage. |
+| **What is the Annual ROI?** | Default CFO policy targets (**80%** hoarding cut + **100%** phantom return elimination + **50%** excess working capital release + **15%** holding-cost avoidance) project **€117,103.38** annual OpEx savings, **€12,272.05** cash released, and **€129,375.43** total Year-1 cash impact (**€363,582.18** over 3 years). |
+| **Who requires HRD review?** | **4 `CRITICAL_WATCHLIST` staff** (`Claudia Zimmermann` 100.0, `Petra Schreiber` 97.5, `Dirk Schwarz` 70.0, `Monika Lehmann` 70.0) linked to concrete invoice & SHA-256 log evidence in [the Big-4 Investigation Dossier](reports/Executive_Audit_Investigation_Memo.md). |
+| **Can an insider erase logs?** | **No.** `10_rbac_security.sql` revokes `UPDATE/DELETE` from app roles (`16/16` compliant), `trg_prevent_audit_tampering` blocks modification with `SECURITY VIOLATION`, and `fn_verify_audit_chain()` confirms **1,036/1,036** unbroken SHA-256 links. |
+| **Where should non-technical users start?** | Launch `streamlit run app_dashboard.py` — opens directly on **"👔 Executive & HRD Overview (Start Here)"** featuring the CFO What-If Simulator, Live Insider Attack Sandbox, Plain-English Q&A, and 1-Click Printable Audit Memo download. |
 
 ---
 
@@ -421,6 +433,16 @@ To safeguard operating margins and eliminate inventory leaks, the following 3 en
 - **Current Problem**: Chemical cleaners and minibar consumables expire unnoticed on lower warehouse shelves.
 - **New SOP**: Implement strict **FEFO (First Expired, First Out)** automated pick-lists based on `inventory_stock.expiry_date` and `rack_location`. Items within 30 days of expiration trigger automatic relocation to high-consumption zones or supplier return protocols.
 
+### 5. Version 4.1: Executive Decision Support, Working Capital Simulator & Defense-in-Depth RBAC
+
+Built cleanly on top of v4.0 to empower non-technical decision makers (GM, Finance Controller, HRD) with zero third-party API dependencies:
+- **Segregation of Duties RBAC (`10_rbac_security.sql`)**: Enforces strict separation between `hotel_app_writer` (append-only operational writes, zero `UPDATE/DELETE/TRUNCATE` on `audit_logs`) and `hotel_auditor_readonly` (`SELECT` + `fn_verify_audit_chain()`), tracked dynamically in `v_security_governance_status` (**16/16 checks compliant**).
+- **Proactive GM Morning Digest & Alert Outbox (`11_alert_dispatcher.sql` & `analytics/alert_dispatcher.py`)**: Persists structured `EMAIL_GM`, `EMAIL_PROCUREMENT`, and `SLACK_FINANCE` payloads into `alert_outbox` summarizing daily SHA-256 chain status, urgent `REORDER_NOW` SKUs, trapped overstock capital (**€24,544.10** excess), and `CRITICAL_WATCHLIST` staff.
+- **Plain-English Executive Q&A (`analytics/executive_qa.py`)**: Deterministic offline intent engine translating natural GM/HRD questions (*"How much money is leaking?"*, *"What is our ROI?"*, *"Has anyone tampered with the audit logs?"*, *"Does the data pass Benford's Law?"*) directly into live PostgreSQL queries + evidence tables.
+- **Big-4 Printable Investigation Dossier (`analytics/memo_generator.py`)**: Generates `reports/Executive_Audit_Investigation_Memo.html` (corporate Print-to-PDF layout with Base64 charts, evidence tables, and sign-off signatures) and `.md`.
+- **FastAPI v4.1 Executive Endpoints (`api/main.py`)**: Adds `X-API-Key`-protected `GET /api/v1/alerts/morning-briefing`, `GET /api/v1/executive/ask?q=...`, and `GET /api/v1/governance/rbac`.
+- **Interactive Executive Landing Tab (`app_dashboard.py`)**: Features 60-Second Story Cards, real-time CFO What-If Working Capital & ROI Sliders, Rollback-Safe Live Hoarding & Log-Tamper Attack Sandbox buttons, Plain-English Q&A console, and 1-Click Dossier Download.
+
 ---
 
 ## 💻 Tech Stack & Project Structure
@@ -429,20 +451,24 @@ To safeguard operating margins and eliminate inventory leaks, the following 3 en
 hotel-inventory-analytics/
 │
 ├── .github/workflows/
-│   └── ci_validation.yml          # GitHub Actions CI (Flake8, SQL Validation, DB & API Tests)
+│   └── ci_validation.yml          # GitHub Actions CI (Flake8, SQL Validation, v3–v4.1 Tests)
 ├── analytics/
 │   ├── __init__.py
-│   └── forensic_math.py           # Benford's Law & MAD Modified Z-Score Forensics (v4.0)
+│   ├── alert_dispatcher.py        # Morning GM & Finance Digest -> alert_outbox (v4.1)
+│   ├── executive_qa.py            # Offline Plain-English Executive Q&A Engine (v4.1)
+│   ├── forensic_math.py           # Benford's Law & MAD Modified Z-Score Forensics (v4.0)
+│   └── memo_generator.py          # Big-4 Printable HTML & Markdown Audit Dossier (v4.1)
 ├── api/
 │   ├── __init__.py
-│   └── main.py                    # Secured FastAPI REST Microservice (:8000) (v4.0)
+│   └── main.py                    # Secured FastAPI REST Microservice (:8000) (v4.1)
 ├── docker/
 │   └── 02_docker_import_csv.sql   # Containerized PostgreSQL bulk CSV seed & sequence resets
 ├── scripts/
 │   └── benchmark_queries.py       # EXPLAIN (ANALYZE, BUFFERS) Before/After Benchmark (v4.0)
 ├── tests/
 │   ├── test_database_automation.py# v3.0 Trigger & Stored Procedure tests (rollback isolated)
-│   └── test_v4_enterprise.py      # v4.0 Ledger Tamper, Forensics & FastAPI tests
+│   ├── test_v4_enterprise.py      # v4.0 Ledger Tamper, Forensics & FastAPI tests
+│   └── test_v41_executive.py      # v4.1 RBAC SET ROLE, Dossier, Q&A & Executive API tests
 │
 ├── .flake8                        # Shared CI linter configuration (max-line-length = 120)
 ├── schema_ddl.sql                 # PostgreSQL 3NF DDL (Tables, Constraints, Indexes)
@@ -454,10 +480,12 @@ hotel-inventory-analytics/
 ├── 07_risk_and_forecasting.sql    # Predictive Staff Risk & Clean Reorder Views (v3.0)
 ├── 08_cryptographic_ledger.sql    # pgcrypto SHA-256 Chain & Immutability Triggers (v4.0)
 ├── 09_performance_tuning.sql      # Composite Covering Indexes & Materialized View Cache (v4.0)
+├── 10_rbac_security.sql           # Least-Privilege RBAC Roles & Governance Matrix (v4.1)
+├── 11_alert_dispatcher.sql        # Alert Outbox Queue & Initial GM/Slack Seeds (v4.1)
 ├── generate_mock_data.py          # Python synthetic data generator (5,389 records)
 ├── setup_and_import_postgres.py   # Automated DB setup & psycopg2 pipeline
 ├── generate_visualizations.py   # High-resolution Seaborn & Matplotlib chart generator
-├── app_dashboard.py               # Interactive Streamlit BI Dashboard (v4.0)
+├── app_dashboard.py               # Interactive Streamlit BI Dashboard (v4.1 Executive UX)
 │
 ├── Dockerfile                     # Lightweight Python 3.11-slim container (API & Dashboard)
 ├── docker-compose.yml             # One-command Postgres 15 + FastAPI + Streamlit stack
@@ -475,8 +503,10 @@ hotel-inventory-analytics/
 │   ├── 09_transactions.csv
 │   └── 10_transaction_lines.csv
 │
-└── reports/                       # Analytical Visual, JSON & Excel Assets
+└── reports/                       # Analytical Visual, Dossier, JSON & Excel Assets
     ├── benchmark_results.json
+    ├── Executive_Audit_Investigation_Memo.html
+    ├── Executive_Audit_Investigation_Memo.md
     ├── Executive_Audit_Report.xlsx
     ├── forensic_math_summary.json
     ├── hoarding_spike_analysis.png
@@ -495,8 +525,8 @@ git clone https://github.com/jeckly/hotel-inventory-analytics.git
 cd hotel-inventory-analytics
 docker-compose up --build -d
 ```
-On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.0 triggers, stored procedures, cryptographic ledger, indexes, and views (`04`–`09`).
-- **Streamlit Dashboard**: **`http://localhost:8501`**
+On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.1 triggers, stored procedures, cryptographic ledger, indexes, RBAC roles, and alert outbox (`04`–`11`).
+- **Streamlit Dashboard (starts on Executive & HRD Overview)**: **`http://localhost:8501`**
 - **FastAPI Docs (Swagger UI)**: **`http://localhost:8000/docs`**
 
 ### Option B: Local Development Setup
@@ -512,7 +542,7 @@ cd hotel-inventory-analytics
 pip install -r requirements.txt
 ```
 
-#### 2. Provision Database, Triggers, Ledger & Indexes
+#### 2. Provision Database, Triggers, Ledger, RBAC & Outbox
 ```bash
 python setup_and_import_postgres.py
 psql -U postgres -d inventory_db -f 04_audit_system.sql
@@ -521,16 +551,20 @@ psql -U postgres -d inventory_db -f 05_reconciliation.sql
 psql -U postgres -d inventory_db -f 07_risk_and_forecasting.sql
 psql -U postgres -d inventory_db -f 08_cryptographic_ledger.sql
 psql -U postgres -d inventory_db -f 09_performance_tuning.sql
+psql -U postgres -d inventory_db -f 10_rbac_security.sql
+psql -U postgres -d inventory_db -f 11_alert_dispatcher.sql
 ```
 
-#### 3. Run Automated Tests, Forensics & EXPLAIN Benchmark
+#### 3. Run Automated Tests, Forensics, Dossier & EXPLAIN Benchmark
 ```bash
-# Lint & execute full v3 + v4 test suite (isolated via rollback)
+# Lint & execute full v3 + v4 + v4.1 test suite (isolated via rollback)
 flake8 06_export_excel.py app_dashboard.py analytics/ api/ scripts/ tests/
 python -m unittest discover -s tests -v
 
-# Run Benford/MAD analytics, EXPLAIN benchmark, and Excel export
+# Run Benford/MAD analytics, Big-4 Dossier, Morning Digest, EXPLAIN benchmark, and Excel export
 python analytics/forensic_math.py
+python analytics/memo_generator.py
+python analytics/alert_dispatcher.py
 python scripts/benchmark_queries.py
 python 06_export_excel.py
 ```
