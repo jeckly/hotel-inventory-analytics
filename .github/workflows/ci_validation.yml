@@ -31,9 +31,11 @@ jobs:
             06_export_excel.py \
             app_dashboard.py \
             analytics/alert_dispatcher.py \
+            analytics/etl_validator.py \
             analytics/executive_qa.py \
             analytics/forensic_math.py \
             analytics/memo_generator.py \
+            analytics/pitch_deck_generator.py \
             api/main.py \
             scripts/benchmark_queries.py \
             generate_mock_data.py \
@@ -41,7 +43,8 @@ jobs:
             setup_and_import_postgres.py \
             tests/test_database_automation.py \
             tests/test_v4_enterprise.py \
-            tests/test_v41_executive.py
+            tests/test_v41_executive.py \
+            tests/test_v42_workflow.py
 
       - name: Python lint check with flake8 (.flake8 max-line-length=120)
         run: |
@@ -63,6 +66,8 @@ jobs:
               "09_performance_tuning.sql": ["CREATE MATERIALIZED VIEW mv_executive_kpi_cache", "fn_refresh_executive_kpi_cache"],
               "10_rbac_security.sql": ["hotel_app_writer", "hotel_auditor_readonly", "CREATE OR REPLACE VIEW v_security_governance_status"],
               "11_alert_dispatcher.sql": ["CREATE TABLE alert_outbox", "SLACK_FINANCE", "EMAIL_GM"],
+              "12_procurement_forensics.sql": ["CREATE OR REPLACE VIEW v_procurement_price_anomalies", "PRICE_CREEP", "SPLIT_VOUCHER_STRUCTURING"],
+              "13_case_management.sql": ["CREATE TABLE IF NOT EXISTS audit_case_resolutions", "fn_track_case_resolution_history", "hotel_audit_investigator", "etl_quarantine_logs", "CREATE OR REPLACE VIEW v_case_resolution_summary"],
               "docker/02_docker_import_csv.sql": ["COPY locations", "COPY transaction_lines", "setval("],
           }
 
@@ -110,7 +115,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Provision schema, load mock CSVs & deploy all v2–v4 SQL modules
+      - name: Provision schema, load mock CSVs & deploy all v2–v4.2 SQL modules
         env:
           PGPASSWORD: postgres
         run: |
@@ -123,8 +128,10 @@ jobs:
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 09_performance_tuning.sql
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 10_rbac_security.sql
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 11_alert_dispatcher.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 12_procurement_forensics.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 13_case_management.sql
 
-      - name: Run full automated unittest suite (v3 + v4 + v4.1)
+      - name: Run full automated unittest suite (v3 + v4 + v4.1 + v4.2)
         env:
           PGHOST: localhost
           PGPORT: 5432
@@ -134,7 +141,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
 
-      - name: Verify Statistical Forensics, Benchmark, Dossier & Excel Export
+      - name: Verify Statistical Forensics, ETL Quarantine, Pitch Deck, Benchmark, Dossier & Excel Export
         env:
           PGHOST: localhost
           PGPORT: 5432
@@ -145,9 +152,12 @@ jobs:
           python analytics/forensic_math.py
           python analytics/memo_generator.py
           python analytics/alert_dispatcher.py
+          python analytics/etl_validator.py
+          python analytics/pitch_deck_generator.py
           python scripts/benchmark_queries.py
           python 06_export_excel.py
           test -f reports/forensic_math_summary.json
           test -f reports/Executive_Audit_Investigation_Memo.html
+          test -f reports/Executive_Board_Presentation.html
           test -f reports/benchmark_results.json
           test -f reports/Executive_Audit_Report.xlsx

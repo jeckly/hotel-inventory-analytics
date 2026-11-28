@@ -6,7 +6,7 @@
 [![Dashboard: Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![FastAPI: 0.165](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](api/main.py)
 [![Docker: Ready](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
-[![Version: 4.1](https://img.shields.io/badge/Version-4.1_Executive_Decision_Support-8A2BE2?logo=git&logoColor=white)]()
+[![Version: 4.2](https://img.shields.io/badge/Version-4.2_Procure--to--Consume_%26_Case_Recovery-8A2BE2?logo=git&logoColor=white)]()
 [![Status: Production Ready](https://img.shields.io/badge/Status-Production_Ready-success)]()
 
 ---
@@ -15,11 +15,12 @@
 
 | Stakeholder Question | Business Answer Verified by Live System |
 |---|---|
-| **How much cash is leaking?** | **€72,067.03** flagged across **1,036 verified incidents** (6 months): €70,906.73 month-end hoarding, €905.90 minibar phantom returns, €254.40 stock-opname shrinkage. |
+| **How much cash is leaking?** | **€72,067.03** flagged across **1,036 verified incidents** (6 months): €70,906.73 month-end hoarding, €905.90 minibar phantom returns, €254.40 stock-opname shrinkage — plus **€1,235.45** estimated inbound procurement overpayment across **11 flagged POs**. |
+| **How much money is recovered?** | `v_case_resolution_summary` tracks **16 high/critical audit cases** (**€1,595.00** exposure) with **€478.50 recovered** (**80.02%** recovery rate on closed `RECOVERED` cases) via the state-machine trigger `trg_track_case_history`. |
 | **What is the Annual ROI?** | Default CFO policy targets (**80%** hoarding cut + **100%** phantom return elimination + **50%** excess working capital release + **15%** holding-cost avoidance) project **€117,103.38** annual OpEx savings, **€12,272.05** cash released, and **€129,375.43** total Year-1 cash impact (**€363,582.18** over 3 years). |
-| **Who requires HRD review?** | **4 `CRITICAL_WATCHLIST` staff** (`Claudia Zimmermann` 100.0, `Petra Schreiber` 97.5, `Dirk Schwarz` 70.0, `Monika Lehmann` 70.0) linked to concrete invoice & SHA-256 log evidence in [the Big-4 Investigation Dossier](reports/Executive_Audit_Investigation_Memo.md). |
-| **Can an insider erase logs?** | **No.** `10_rbac_security.sql` revokes `UPDATE/DELETE` from app roles (`16/16` compliant), `trg_prevent_audit_tampering` blocks modification with `SECURITY VIOLATION`, and `fn_verify_audit_chain()` confirms **1,036/1,036** unbroken SHA-256 links. |
-| **Where should non-technical users start?** | Launch `streamlit run app_dashboard.py` — opens directly on **"👔 Executive & HRD Overview (Start Here)"** featuring the CFO What-If Simulator, Live Insider Attack Sandbox, Plain-English Q&A, and 1-Click Printable Audit Memo download. |
+| **Who requires HRD review?** | **4 `CRITICAL_WATCHLIST` staff** (`Claudia Zimmermann` 100.0, `Petra Schreiber` 97.5, `Dirk Schwarz` 70.0, `Monika Lehmann` 70.0) linked to concrete invoice & SHA-256 log evidence in [the Big-4 Investigation Dossier](reports/Executive_Audit_Investigation_Memo.md) and [the 8-Slide Board Pitch Deck](reports/Executive_Board_Presentation.html). |
+| **Can an insider erase logs?** | **No.** `10_rbac_security.sql` revokes `UPDATE/DELETE` from app roles (`16/16` compliant), `13_case_management.sql` isolates `hotel_audit_investigator` to case workflows only, `trg_prevent_audit_tampering` blocks modification with `SECURITY VIOLATION`, and `fn_verify_audit_chain()` confirms **1,036/1,036** unbroken SHA-256 links. |
+| **Where should non-technical users start?** | Launch `streamlit run app_dashboard.py` — opens directly on **"👔 Executive & HRD Overview (Start Here)"** + **"⚖️ Case Recovery & Procurement Forensics (v4.2)"**, featuring CFO What-If Sliders, Case Resolution tracking, Procurement 3-Way Match Forensics, ETL Quarantine Simulator, and 1-Click HTML Pitch Deck download. |
 
 ---
 
@@ -443,6 +444,15 @@ Built cleanly on top of v4.0 to empower non-technical decision makers (GM, Finan
 - **FastAPI v4.1 Executive Endpoints (`api/main.py`)**: Adds `X-API-Key`-protected `GET /api/v1/alerts/morning-briefing`, `GET /api/v1/executive/ask?q=...`, and `GET /api/v1/governance/rbac`.
 - **Interactive Executive Landing Tab (`app_dashboard.py`)**: Features 60-Second Story Cards, real-time CFO What-If Working Capital & ROI Sliders, Rollback-Safe Live Hoarding & Log-Tamper Attack Sandbox buttons, Plain-English Q&A console, and 1-Click Dossier Download.
 
+### 6. Version 4.2: Procure-to-Consume Forensics, Atomic ETL Quarantine, Case Recovery & Boardroom Pitch Deck
+
+Extends v4.1 end-to-end from **inbound supplier purchase validation** all the way to **case resolution, cash recovery, and executive board presentation**:
+- **Inbound Procurement Forensics (`12_procurement_forensics.sql` & `v_procurement_price_anomalies`)**: Seeds 18 audited `RECEIVING` transactions (`PO-AUDIT-2026-01`..`18`) and detects vendor **Price Creep** (18–47% above historical `PERCENTILE_CONT(0.5)` median), **Split-Voucher Structuring** (same-day split orders kept below €2,000 dual-approval limits), and **3-Way Match Quantity Variances**, flagging **11 anomalous PO lines** totaling **€1,235.45** estimated overpayment (`COMBINED_PROCUREMENT_RISK`: 2 CRITICAL = €635.00; `PRICE_CREEP`: 4 POs = €116.45; `SPLIT_VOUCHER_STRUCTURING`: 5 POs = €484.00).
+- **State-Machine Case Resolution & Cash Recovery (`13_case_management.sql` & `v_case_resolution_summary`)**: Separates operational case lifecycle from the immutable `audit_logs` ledger via `audit_case_resolutions`, recording every status change automatically via `trg_track_case_history` into `resolution_history` JSONB, isolating `hotel_audit_investigator` writes strictly to case resolutions, and tracking **16 seeded cases** (**€478.50 recovered** / **80.02%** recovery rate on closed `RECOVERED` cases).
+- **Atomic ETL Quarantine Pipeline (`analytics/etl_validator.py`)**: Validates batch ERP/POS DataFrames (`txn_type`, `quantity > 0`, `unit_price >= 0`, FK integrity for `item_id` & `warehouse_id`, non-future `txn_date`, batch/DB uniqueness of `reference_no`), routing rejected rows to `etl_quarantine_logs` while committing clean batches atomically.
+- **Offline 8-Slide Boardroom Pitch Deck (`analytics/pitch_deck_generator.py`)**: Generates `reports/Executive_Board_Presentation.html` pulling live PostgreSQL metrics with keyboard navigation (`←`/`→`), toggleable Speaker Notes (`S`), Base64 charts, and `@media print` A4 Landscape Print-to-PDF layout.
+- **FastAPI v4.2 Endpoints (`api/main.py`) & Dashboard Tab (`app_dashboard.py`)**: Exposes `GET /api/v1/procurement/anomalies`, `GET /api/v1/cases/summary`, and `POST /api/v1/cases/resolve`, plus the **"⚖️ Case Recovery & Procurement Forensics (v4.2)"** Streamlit tab and 1-Click Pitch Deck download.
+
 ---
 
 ## 💻 Tech Stack & Project Structure
@@ -451,16 +461,18 @@ Built cleanly on top of v4.0 to empower non-technical decision makers (GM, Finan
 hotel-inventory-analytics/
 │
 ├── .github/workflows/
-│   └── ci_validation.yml          # GitHub Actions CI (Flake8, SQL Validation, v3–v4.1 Tests)
+│   └── ci_validation.yml          # GitHub Actions CI (Flake8, SQL Validation, v3–v4.2 Tests)
 ├── analytics/
 │   ├── __init__.py
 │   ├── alert_dispatcher.py        # Morning GM & Finance Digest -> alert_outbox (v4.1)
+│   ├── etl_validator.py           # Atomic ETL Batch Validator & Quarantine Pipeline (v4.2)
 │   ├── executive_qa.py            # Offline Plain-English Executive Q&A Engine (v4.1)
 │   ├── forensic_math.py           # Benford's Law & MAD Modified Z-Score Forensics (v4.0)
-│   └── memo_generator.py          # Big-4 Printable HTML & Markdown Audit Dossier (v4.1)
+│   ├── memo_generator.py          # Big-4 Printable HTML & Markdown Audit Dossier (v4.1)
+│   └── pitch_deck_generator.py    # 8-Slide Offline HTML Boardroom Pitch Deck (v4.2)
 ├── api/
 │   ├── __init__.py
-│   └── main.py                    # Secured FastAPI REST Microservice (:8000) (v4.1)
+│   └── main.py                    # Secured FastAPI REST Microservice (:8000) (v4.2)
 ├── docker/
 │   └── 02_docker_import_csv.sql   # Containerized PostgreSQL bulk CSV seed & sequence resets
 ├── scripts/
@@ -468,7 +480,8 @@ hotel-inventory-analytics/
 ├── tests/
 │   ├── test_database_automation.py# v3.0 Trigger & Stored Procedure tests (rollback isolated)
 │   ├── test_v4_enterprise.py      # v4.0 Ledger Tamper, Forensics & FastAPI tests
-│   └── test_v41_executive.py      # v4.1 RBAC SET ROLE, Dossier, Q&A & Executive API tests
+│   ├── test_v41_executive.py      # v4.1 RBAC SET ROLE, Dossier, Q&A & Executive API tests
+│   └── test_v42_workflow.py       # v4.2 Procurement, Case State Machine, ETL & API tests
 │
 ├── .flake8                        # Shared CI linter configuration (max-line-length = 120)
 ├── schema_ddl.sql                 # PostgreSQL 3NF DDL (Tables, Constraints, Indexes)
@@ -482,10 +495,12 @@ hotel-inventory-analytics/
 ├── 09_performance_tuning.sql      # Composite Covering Indexes & Materialized View Cache (v4.0)
 ├── 10_rbac_security.sql           # Least-Privilege RBAC Roles & Governance Matrix (v4.1)
 ├── 11_alert_dispatcher.sql        # Alert Outbox Queue & Initial GM/Slack Seeds (v4.1)
+├── 12_procurement_forensics.sql   # Price Creep, Split-PO & 3-Way Match Forensics (v4.2)
+├── 13_case_management.sql         # Case State Machine, Investigator Role & Quarantine (v4.2)
 ├── generate_mock_data.py          # Python synthetic data generator (5,389 records)
 ├── setup_and_import_postgres.py   # Automated DB setup & psycopg2 pipeline
 ├── generate_visualizations.py   # High-resolution Seaborn & Matplotlib chart generator
-├── app_dashboard.py               # Interactive Streamlit BI Dashboard (v4.1 Executive UX)
+├── app_dashboard.py               # Interactive Streamlit BI Dashboard (v4.2 Command Center)
 │
 ├── Dockerfile                     # Lightweight Python 3.11-slim container (API & Dashboard)
 ├── docker-compose.yml             # One-command Postgres 15 + FastAPI + Streamlit stack
@@ -503,11 +518,12 @@ hotel-inventory-analytics/
 │   ├── 09_transactions.csv
 │   └── 10_transaction_lines.csv
 │
-└── reports/                       # Analytical Visual, Dossier, JSON & Excel Assets
+└── reports/                       # Analytical Visual, Dossier, Deck, JSON & Excel Assets
     ├── benchmark_results.json
     ├── Executive_Audit_Investigation_Memo.html
     ├── Executive_Audit_Investigation_Memo.md
     ├── Executive_Audit_Report.xlsx
+    ├── Executive_Board_Presentation.html
     ├── forensic_math_summary.json
     ├── hoarding_spike_analysis.png
     └── minibar_audit_analysis.png
@@ -525,7 +541,7 @@ git clone https://github.com/jeckly/hotel-inventory-analytics.git
 cd hotel-inventory-analytics
 docker-compose up --build -d
 ```
-On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.1 triggers, stored procedures, cryptographic ledger, indexes, RBAC roles, and alert outbox (`04`–`11`).
+On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.2 triggers, stored procedures, cryptographic ledger, indexes, RBAC roles, alert outbox, procurement forensics, and case management (`04`–`13`).
 - **Streamlit Dashboard (starts on Executive & HRD Overview)**: **`http://localhost:8501`**
 - **FastAPI Docs (Swagger UI)**: **`http://localhost:8000/docs`**
 
@@ -542,7 +558,7 @@ cd hotel-inventory-analytics
 pip install -r requirements.txt
 ```
 
-#### 2. Provision Database, Triggers, Ledger, RBAC & Outbox
+#### 2. Provision Database, Triggers, Ledger, RBAC, Procurement & Case Recovery
 ```bash
 python setup_and_import_postgres.py
 psql -U postgres -d inventory_db -f 04_audit_system.sql
@@ -553,18 +569,22 @@ psql -U postgres -d inventory_db -f 08_cryptographic_ledger.sql
 psql -U postgres -d inventory_db -f 09_performance_tuning.sql
 psql -U postgres -d inventory_db -f 10_rbac_security.sql
 psql -U postgres -d inventory_db -f 11_alert_dispatcher.sql
+psql -U postgres -d inventory_db -f 12_procurement_forensics.sql
+psql -U postgres -d inventory_db -f 13_case_management.sql
 ```
 
-#### 3. Run Automated Tests, Forensics, Dossier & EXPLAIN Benchmark
+#### 3. Run Automated Tests, Forensics, Dossier, Pitch Deck & EXPLAIN Benchmark
 ```bash
-# Lint & execute full v3 + v4 + v4.1 test suite (isolated via rollback)
+# Lint & execute full v3 + v4 + v4.1 + v4.2 test suite (19 tests, isolated via rollback)
 flake8 06_export_excel.py app_dashboard.py analytics/ api/ scripts/ tests/
 python -m unittest discover -s tests -v
 
-# Run Benford/MAD analytics, Big-4 Dossier, Morning Digest, EXPLAIN benchmark, and Excel export
+# Run Benford/MAD analytics, Big-4 Dossier, Pitch Deck, ETL Validator, EXPLAIN & Excel export
 python analytics/forensic_math.py
 python analytics/memo_generator.py
 python analytics/alert_dispatcher.py
+python analytics/etl_validator.py
+python analytics/pitch_deck_generator.py
 python scripts/benchmark_queries.py
 python 06_export_excel.py
 ```
