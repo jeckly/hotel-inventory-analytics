@@ -6,7 +6,7 @@
 [![Dashboard: Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![FastAPI: 0.165](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](api/main.py)
 [![Docker: Ready](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
-[![Version: 4.2](https://img.shields.io/badge/Version-4.2_Procure--to--Consume_%26_Case_Recovery-8A2BE2?logo=git&logoColor=white)]()
+[![Version: 4.3](https://img.shields.io/badge/Version-4.3_USALI_Fiscal_Close_%26_Double--Entry_GL-8A2BE2?logo=git&logoColor=white)]()
 [![Status: Production Ready](https://img.shields.io/badge/Status-Production_Ready-success)]()
 
 ---
@@ -15,12 +15,12 @@
 
 | Stakeholder Question | Business Answer Verified by Live System |
 |---|---|
-| **How much cash is leaking?** | **€72,067.03** flagged across **1,036 verified incidents** (6 months): €70,906.73 month-end hoarding, €905.90 minibar phantom returns, €254.40 stock-opname shrinkage — plus **€1,235.45** estimated inbound procurement overpayment across **11 flagged POs**. |
-| **How much money is recovered?** | `v_case_resolution_summary` tracks **16 high/critical audit cases** (**€1,595.00** exposure) with **€478.50 recovered** (**80.02%** recovery rate on closed `RECOVERED` cases) via the state-machine trigger `trg_track_case_history`. |
+| **How much cash is leaking?** | **€72,067.03** flagged across **1,036 verified incidents** (6 months): €70,906.73 month-end hoarding, €905.90 minibar phantom returns, €254.40 stock-opname shrinkage — plus **€1,235.45** estimated inbound procurement overpayment across **11 flagged POs** (**€73,302.48** combined exposure benchmarked across 4 properties in `v_property_benchmark_scorecard`). |
+| **How much money is recovered & booked to GL?** | `v_case_resolution_summary` tracks **16 high/critical audit cases** (**€1,595.00** exposure) with **€478.50 recovered** (**80.02%** recovery rate on closed `RECOVERED` cases), automatically exported as balanced USALI double-entry journals (`GL-AUDIT-2026-11`: **24 lines**, **Total Debit €3,999.83 == Total Credit €3,999.83**). |
 | **What is the Annual ROI?** | Default CFO policy targets (**80%** hoarding cut + **100%** phantom return elimination + **50%** excess working capital release + **15%** holding-cost avoidance) project **€117,103.38** annual OpEx savings, **€12,272.05** cash released, and **€129,375.43** total Year-1 cash impact (**€363,582.18** over 3 years). |
 | **Who requires HRD review?** | **4 `CRITICAL_WATCHLIST` staff** (`Claudia Zimmermann` 100.0, `Petra Schreiber` 97.5, `Dirk Schwarz` 70.0, `Monika Lehmann` 70.0) linked to concrete invoice & SHA-256 log evidence in [the Big-4 Investigation Dossier](reports/Executive_Audit_Investigation_Memo.md) and [the 8-Slide Board Pitch Deck](reports/Executive_Board_Presentation.html). |
-| **Can an insider erase logs?** | **No.** `10_rbac_security.sql` revokes `UPDATE/DELETE` from app roles (`16/16` compliant), `13_case_management.sql` isolates `hotel_audit_investigator` to case workflows only, `trg_prevent_audit_tampering` blocks modification with `SECURITY VIOLATION`, and `fn_verify_audit_chain()` confirms **1,036/1,036** unbroken SHA-256 links. |
-| **Where should non-technical users start?** | Launch `streamlit run app_dashboard.py` — opens directly on **"👔 Executive & HRD Overview (Start Here)"** + **"⚖️ Case Recovery & Procurement Forensics (v4.2)"**, featuring CFO What-If Sliders, Case Resolution tracking, Procurement 3-Way Match Forensics, ETL Quarantine Simulator, and 1-Click HTML Pitch Deck download. |
+| **Can an insider backdate or erase logs?** | **No.** `trg_00_enforce_fiscal_period_lock` blocks any backdated transaction in `CLOSED` periods (`2026-04`..`2026-07`) with `ACCOUNTING PERIOD LOCK`, `trg_audit_period_status_change` logs re-open attempts as `CRITICAL`, `10_rbac_security.sql` revokes `UPDATE/DELETE` (`16/16` compliant), `trg_prevent_audit_tampering` guards `audit_logs`, and `fn_verify_audit_chain()` verifies unbroken SHA-256 links. |
+| **Where should non-technical users start?** | Launch `streamlit run app_dashboard.py` — opens directly on **"👔 Executive & HRD Overview (Start Here)"**, **"📒 GL Close, Period Lock & Property Benchmark (v4.3)"**, and **"⚖️ Case Recovery & Procurement Forensics (v4.2)"**, or run `python cli.py status` from the terminal. |
 
 ---
 
@@ -453,6 +453,15 @@ Extends v4.1 end-to-end from **inbound supplier purchase validation** all the wa
 - **Offline 8-Slide Boardroom Pitch Deck (`analytics/pitch_deck_generator.py`)**: Generates `reports/Executive_Board_Presentation.html` pulling live PostgreSQL metrics with keyboard navigation (`←`/`→`), toggleable Speaker Notes (`S`), Base64 charts, and `@media print` A4 Landscape Print-to-PDF layout.
 - **FastAPI v4.2 Endpoints (`api/main.py`) & Dashboard Tab (`app_dashboard.py`)**: Exposes `GET /api/v1/procurement/anomalies`, `GET /api/v1/cases/summary`, and `POST /api/v1/cases/resolve`, plus the **"⚖️ Case Recovery & Procurement Forensics (v4.2)"** Streamlit tab and 1-Click Pitch Deck download.
 
+### 7. Version 4.3: USALI Fiscal Period Close Lock, Double-Entry GL Sub-Ledger, Multi-Property Benchmark & Unified CLI
+
+Extends v4.2 into full **hospitality accounting close & multi-property financial governance** compliant with **USALI** (*Uniform System of Accounts for the Lodging Industry*):
+- **Fiscal Period Close Lock & Controller Audit Guard (`14_period_close_gl.sql`)**: Defines `accounting_periods` (`2026-04`..`2026-07` `CLOSED`; `2026-08`..`2026-12` `OPEN`), enforces `trg_00_enforce_fiscal_period_lock` (`BEFORE INSERT ON transactions`, running alphabetically first before stock deduction/audit triggers to reject closed-period postings with `ACCOUNTING PERIOD LOCK`), audits status changes via `trg_audit_period_status_change` into SHA-256 `audit_logs`, and locks period updates away from app/auditor roles.
+- **Fan-Out-Safe Multi-Property Benchmark (`v_property_benchmark_scorecard`)**: Uses pre-aggregated CTEs per property (`Riverside Hotel München` **58.10%** Grade `B`, `Harbor Factory Hamburg` **59.46%** Grade `B`, `City Hotel Frankfurt` **60.32%** Grade `C`, `Grand Hotel Berlin` **69.10%** Grade `C`), reconciling outbound shrinkage, inbound overpayments, watchlist staff count, and cash recoveries with zero Cartesian fan-out.
+- **Idempotent USALI Double-Entry GL Sub-Ledger (`analytics/gl_exporter.py` & `gl_journal_entries`)**: Generates balanced adjustment entries (`5210`/`1310` shrinkage write-off, `1240`/`5110` internal claim receivable, `1240`/`2110` vendor overpayment AP holdback, `1010`/`1240` verified cash settlement), asserts `Total Debit == Total Credit` (**€3,999.83 == €3,999.83**, **24 lines**), and exports SAP/SunSystems-ready [`reports/GL_Audit_Adjustment_Batch.csv`](reports/GL_Audit_Adjustment_Batch.csv) + 3-sheet [`reports/GL_Audit_Adjustment_Batch.xlsx`](reports/GL_Audit_Adjustment_Batch.xlsx).
+- **Unified Enterprise CLI Orchestrator (`cli.py`)**: Provides `status [--json]`, `verify-ledger`, `export-gl`, and `generate-reports` commands completely offline.
+- **FastAPI v4.3 & Dashboard Tab 9 (`api/main.py` & `app_dashboard.py`)**: Exposes `GET /api/v1/accounting/property-benchmark`, `GET /api/v1/accounting/gl-journals`, and `GET /api/v1/accounting/periods` (`v4.3.0`), plus Streamlit tab **"📒 GL Close, Period Lock & Property Benchmark (v4.3)"** with live closed-period attack sandbox and CSV/Excel GL downloads.
+
 ---
 
 ## 💻 Tech Stack & Project Structure
@@ -461,52 +470,56 @@ Extends v4.1 end-to-end from **inbound supplier purchase validation** all the wa
 hotel-inventory-analytics/
 │
 ├── .github/workflows/
-│   └── ci_validation.yml          # GitHub Actions CI (Flake8, SQL Validation, v3–v4.2 Tests)
+│   └── ci_validation.yml              # GitHub Actions CI (Flake8, SQL Validation, v3–v4.3 Tests)
 ├── analytics/
 │   ├── __init__.py
-│   ├── alert_dispatcher.py        # Morning GM & Finance Digest -> alert_outbox (v4.1)
-│   ├── etl_validator.py           # Atomic ETL Batch Validator & Quarantine Pipeline (v4.2)
-│   ├── executive_qa.py            # Offline Plain-English Executive Q&A Engine (v4.1)
-│   ├── forensic_math.py           # Benford's Law & MAD Modified Z-Score Forensics (v4.0)
-│   ├── memo_generator.py          # Big-4 Printable HTML & Markdown Audit Dossier (v4.1)
-│   └── pitch_deck_generator.py    # 8-Slide Offline HTML Boardroom Pitch Deck (v4.2)
+│   ├── alert_dispatcher.py            # Morning GM & Finance Digest -> alert_outbox (v4.1)
+│   ├── etl_validator.py               # Atomic ETL Batch Validator & Quarantine Pipeline (v4.2)
+│   ├── executive_qa.py                # Offline Plain-English Executive Q&A Engine (v4.1)
+│   ├── forensic_math.py               # Benford's Law & MAD Modified Z-Score Forensics (v4.0)
+│   ├── gl_exporter.py                 # Idempotent USALI Double-Entry GL Sub-Ledger Exporter (v4.3)
+│   ├── memo_generator.py              # Big-4 Printable HTML & Markdown Audit Dossier (v4.1)
+│   └── pitch_deck_generator.py        # 8-Slide Offline HTML Boardroom Pitch Deck (v4.2)
 ├── api/
 │   ├── __init__.py
-│   └── main.py                    # Secured FastAPI REST Microservice (:8000) (v4.2)
+│   └── main.py                        # Secured FastAPI REST Microservice (:8000) (v4.3)
 ├── docker/
-│   └── 02_docker_import_csv.sql   # Containerized PostgreSQL bulk CSV seed & sequence resets
+│   └── 02_docker_import_csv.sql       # Containerized PostgreSQL bulk CSV seed & sequence resets
 ├── scripts/
-│   └── benchmark_queries.py       # EXPLAIN (ANALYZE, BUFFERS) Before/After Benchmark (v4.0)
+│   └── benchmark_queries.py           # EXPLAIN (ANALYZE, BUFFERS) Before/After Benchmark (v4.0)
 ├── tests/
-│   ├── test_database_automation.py# v3.0 Trigger & Stored Procedure tests (rollback isolated)
-│   ├── test_v4_enterprise.py      # v4.0 Ledger Tamper, Forensics & FastAPI tests
-│   ├── test_v41_executive.py      # v4.1 RBAC SET ROLE, Dossier, Q&A & Executive API tests
-│   └── test_v42_workflow.py       # v4.2 Procurement, Case State Machine, ETL & API tests
+│   ├── test_database_automation.py    # v3.0 Trigger & Stored Procedure tests (rollback isolated)
+│   ├── test_v4_enterprise.py          # v4.0 Ledger Tamper, Forensics & FastAPI tests
+│   ├── test_v41_executive.py          # v4.1 RBAC SET ROLE, Dossier, Q&A & Executive API tests
+│   ├── test_v42_workflow.py           # v4.2 Procurement, Case State Machine, ETL & API tests
+│   └── test_v43_accounting_close.py   # v4.3 Period Lock, USALI GL Balance, Benchmark, CLI & API tests
 │
-├── .flake8                        # Shared CI linter configuration (max-line-length = 120)
-├── schema_ddl.sql                 # PostgreSQL 3NF DDL (Tables, Constraints, Indexes)
-├── import_csv.sql                 # Bulk \COPY import script with sequence resets
-├── 04_audit_system.sql            # Forensic Audit Logs, Triggers & Summary View (v2.0)
-├── 05_auto_deduct_trigger.sql     # Real-Time Stock Deduction Engine & Safeguards (v2.1)
-├── 05_reconciliation.sql          # Monthly Stock Opname & Reconciliation Procedure (v2.2)
-├── 06_export_excel.py             # Automated Executive Excel Audit Report Generator
-├── 07_risk_and_forecasting.sql    # Predictive Staff Risk & Clean Reorder Views (v3.0)
-├── 08_cryptographic_ledger.sql    # pgcrypto SHA-256 Chain & Immutability Triggers (v4.0)
-├── 09_performance_tuning.sql      # Composite Covering Indexes & Materialized View Cache (v4.0)
-├── 10_rbac_security.sql           # Least-Privilege RBAC Roles & Governance Matrix (v4.1)
-├── 11_alert_dispatcher.sql        # Alert Outbox Queue & Initial GM/Slack Seeds (v4.1)
-├── 12_procurement_forensics.sql   # Price Creep, Split-PO & 3-Way Match Forensics (v4.2)
-├── 13_case_management.sql         # Case State Machine, Investigator Role & Quarantine (v4.2)
-├── generate_mock_data.py          # Python synthetic data generator (5,389 records)
-├── setup_and_import_postgres.py   # Automated DB setup & psycopg2 pipeline
-├── generate_visualizations.py   # High-resolution Seaborn & Matplotlib chart generator
-├── app_dashboard.py               # Interactive Streamlit BI Dashboard (v4.2 Command Center)
+├── .flake8                            # Shared CI linter configuration (max-line-length = 120)
+├── cli.py                             # Unified Enterprise CLI Orchestrator (v4.3)
+├── schema_ddl.sql                     # PostgreSQL 3NF DDL (Tables, Constraints, Indexes)
+├── import_csv.sql                     # Bulk \COPY import script with sequence resets
+├── 04_audit_system.sql                # Forensic Audit Logs, Triggers & Summary View (v2.0)
+├── 05_auto_deduct_trigger.sql         # Real-Time Stock Deduction Engine & Safeguards (v2.1)
+├── 05_reconciliation.sql              # Monthly Stock Opname & Reconciliation Procedure (v2.2)
+├── 06_export_excel.py                 # Automated Executive Excel Audit Report Generator
+├── 07_risk_and_forecasting.sql        # Predictive Staff Risk & Clean Reorder Views (v3.0)
+├── 08_cryptographic_ledger.sql        # pgcrypto SHA-256 Chain & Immutability Triggers (v4.0)
+├── 09_performance_tuning.sql          # Composite Covering Indexes & Materialized View Cache (v4.0)
+├── 10_rbac_security.sql               # Least-Privilege RBAC Roles & Governance Matrix (v4.1)
+├── 11_alert_dispatcher.sql            # Alert Outbox Queue & Initial GM/Slack Seeds (v4.1)
+├── 12_procurement_forensics.sql       # Price Creep, Split-PO & 3-Way Match Forensics (v4.2)
+├── 13_case_management.sql             # Case State Machine, Investigator Role & Quarantine (v4.2)
+├── 14_period_close_gl.sql             # USALI Fiscal Period Lock, GL Sub-Ledger & Benchmark (v4.3)
+├── generate_mock_data.py              # Python synthetic data generator (5,389 records)
+├── setup_and_import_postgres.py       # Automated DB setup & psycopg2 pipeline
+├── generate_visualizations.py       # High-resolution Seaborn & Matplotlib chart generator
+├── app_dashboard.py                   # Interactive Streamlit BI Dashboard (v4.3 9-Tab Command Center)
 │
-├── Dockerfile                     # Lightweight Python 3.11-slim container (API & Dashboard)
-├── docker-compose.yml             # One-command Postgres 15 + FastAPI + Streamlit stack
-├── requirements.txt               # Lightweight CPU-only dependencies
+├── Dockerfile                         # Lightweight Python 3.11-slim container (API & Dashboard)
+├── docker-compose.yml                 # One-command Postgres 15 + FastAPI + Streamlit stack
+├── requirements.txt                   # Lightweight CPU-only dependencies
 │
-├── mock_data/                     # 10 Normalized CSV Datasets
+├── mock_data/                         # 10 Normalized CSV Datasets
 │   ├── 01_locations.csv
 │   ├── 02_suppliers.csv
 │   ├── 03_item_categories.csv
@@ -518,13 +531,15 @@ hotel-inventory-analytics/
 │   ├── 09_transactions.csv
 │   └── 10_transaction_lines.csv
 │
-└── reports/                       # Analytical Visual, Dossier, Deck, JSON & Excel Assets
+└── reports/                           # Analytical Visual, Dossier, Deck, GL & Excel Assets
     ├── benchmark_results.json
     ├── Executive_Audit_Investigation_Memo.html
     ├── Executive_Audit_Investigation_Memo.md
     ├── Executive_Audit_Report.xlsx
     ├── Executive_Board_Presentation.html
     ├── forensic_math_summary.json
+    ├── GL_Audit_Adjustment_Batch.csv
+    ├── GL_Audit_Adjustment_Batch.xlsx
     ├── hoarding_spike_analysis.png
     └── minibar_audit_analysis.png
 ```
@@ -541,7 +556,7 @@ git clone https://github.com/jeckly/hotel-inventory-analytics.git
 cd hotel-inventory-analytics
 docker-compose up --build -d
 ```
-On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.2 triggers, stored procedures, cryptographic ledger, indexes, RBAC roles, alert outbox, procurement forensics, and case management (`04`–`13`).
+On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.3 triggers, stored procedures, cryptographic ledger, indexes, RBAC roles, alert outbox, procurement forensics, case management, and accounting period locks (`04`–`14`).
 - **Streamlit Dashboard (starts on Executive & HRD Overview)**: **`http://localhost:8501`**
 - **FastAPI Docs (Swagger UI)**: **`http://localhost:8000/docs`**
 
@@ -558,7 +573,7 @@ cd hotel-inventory-analytics
 pip install -r requirements.txt
 ```
 
-#### 2. Provision Database, Triggers, Ledger, RBAC, Procurement & Case Recovery
+#### 2. Provision Database, Triggers, Ledger, RBAC, Procurement, Cases & Accounting Lock
 ```bash
 python setup_and_import_postgres.py
 psql -U postgres -d inventory_db -f 04_audit_system.sql
@@ -571,22 +586,21 @@ psql -U postgres -d inventory_db -f 10_rbac_security.sql
 psql -U postgres -d inventory_db -f 11_alert_dispatcher.sql
 psql -U postgres -d inventory_db -f 12_procurement_forensics.sql
 psql -U postgres -d inventory_db -f 13_case_management.sql
+psql -U postgres -d inventory_db -f 14_period_close_gl.sql
 ```
 
-#### 3. Run Automated Tests, Forensics, Dossier, Pitch Deck & EXPLAIN Benchmark
+#### 3. Run Automated Tests, CLI Orchestrator, GL Export & Benchmark
 ```bash
-# Lint & execute full v3 + v4 + v4.1 + v4.2 test suite (19 tests, isolated via rollback)
-flake8 06_export_excel.py app_dashboard.py analytics/ api/ scripts/ tests/
+# Lint & execute full v3 + v4 + v4.1 + v4.2 + v4.3 test suite (24 tests, isolated via rollback)
+flake8 06_export_excel.py app_dashboard.py cli.py analytics/ api/ scripts/ tests/
 python -m unittest discover -s tests -v
 
-# Run Benford/MAD analytics, Big-4 Dossier, Pitch Deck, ETL Validator, EXPLAIN & Excel export
-python analytics/forensic_math.py
-python analytics/memo_generator.py
-python analytics/alert_dispatcher.py
-python analytics/etl_validator.py
-python analytics/pitch_deck_generator.py
+# Unified CLI Orchestrator (Status, Chain Verification, USALI GL Export & All Reports)
+python cli.py verify-ledger
+python cli.py export-gl
+python cli.py generate-reports
+python cli.py status --json
 python scripts/benchmark_queries.py
-python 06_export_excel.py
 ```
 
 #### 4. Launch REST API & Interactive BI Dashboard
