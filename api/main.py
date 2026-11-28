@@ -2,7 +2,8 @@
 api/main.py
 ===========
 Production FastAPI Microservice for Hotel Inventory Audit, Cryptographic Ledger
-Verification, Predictive Staff Risk Profiling & Benford's Law Forensics (v4.0).
+Verification, Predictive Staff Risk Profiling, Benford Forensics, Procurement
+Anomalies & Case Recovery Workflows (v4.2).
 
 Run locally:
   uvicorn api.main:app --reload --port 8000
@@ -156,16 +157,78 @@ class RBACGovernanceResponse(BaseModel):
     records: List[RBACRuleStatus]
 
 
+class ProcurementAnomalyRecord(BaseModel):
+    line_id: int
+    txn_id: int
+    reference_no: str
+    txn_date: str
+    buyer_name: str
+    item_id: int
+    item_name: str
+    quantity: int
+    unit_price: float
+    median_unit_price: float
+    price_deviation_pct: float
+    daily_voucher_count: int
+    daily_total_eur: float
+    estimated_overpayment_eur: float
+    anomaly_category: str
+    procurement_risk_level: str
+    has_3way_match_variance: bool
+
+
+class ProcurementAnomaliesResponse(BaseModel):
+    count: int
+    total_estimated_overpayment_eur: float
+    records: List[ProcurementAnomalyRecord]
+
+
+class CaseSummaryItem(BaseModel):
+    case_status: str
+    total_cases: int
+    total_exposure_eur: float
+    total_recovered_eur: float
+    recovery_rate_pct: float
+
+
+class CaseSummaryResponse(BaseModel):
+    total_cases: int
+    total_exposure_eur: float
+    total_recovered_eur: float
+    overall_recovery_rate_pct: float
+    breakdown: List[CaseSummaryItem]
+
+
+class CaseResolveRequest(BaseModel):
+    log_id: int
+    assigned_auditor: str
+    case_status: str
+    hr_action_taken: Optional[str] = None
+    recovered_amount_eur: float = 0.0
+
+
+class CaseResolveResponse(BaseModel):
+    case_id: int
+    log_id: int
+    assigned_auditor: str
+    case_status: str
+    hr_action_taken: Optional[str]
+    recovered_amount_eur: float
+    resolution_history: List[Dict[str, Any]]
+    updated_at: str
+
+
 # ─────────────────────────────────────────────────────────────
 #  FastAPI Application
 # ─────────────────────────────────────────────────────────────
 app = FastAPI(
     title="Hotel Inventory Audit & Forensic Analytics API",
     description=(
-        "Enterprise v4.1 REST API exposing cryptographic audit-chain verification, "
-        "predictive staff risk scoring, Benford forensics, GM briefings, Q&A, and RBAC governance."
+        "Enterprise v4.2 REST API exposing cryptographic audit-chain verification, "
+        "predictive staff risk scoring, Benford forensics, GM briefings, Q&A, "
+        "RBAC governance, procurement anomalies, and case recovery state management."
     ),
-    version="4.1.0",
+    version="4.2.0",
 )
 
 
@@ -180,7 +243,7 @@ def health_check():
         conn.close()
         return HealthResponse(
             status="healthy",
-            version="4.1.0",
+            version="4.2.0",
             database="connected",
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
@@ -405,5 +468,247 @@ def get_rbac_governance_status(_api_key: str = Depends(verify_api_key)):
             overall_compliant=(len(records) > 0 and compliant == len(records)),
             records=records,
         )
+    finally:
+        conn.close()
+
+
+@app.get(
+    "/api/v1/procurement/anomalies",
+    response_model=ProcurementAnomaliesResponse,
+    tags=["Procurement Forensics"],
+)
+def get_procurement_anomalies(
+    risk_level: Optional[str] = Query(
+        default=None,
+        description="Optional filter: CRITICAL or HIGH",
+    ),
+    _api_key: str = Depends(verify_api_key),
+):
+    """Return flagged inbound procurement anomalies (price creep & split-PO structuring)."""
+    allowed_levels = {"CRITICAL", "HIGH"}
+    if risk_level is not None and risk_level not in allowed_levels:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid risk_level '{risk_level}'. Allowed: {sorted(allowed_levels)}",
+        )
+
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            base_sql = """
+                SELECT
+                    line_id,
+                    txn_id,
+                    reference_no,
+                    txn_date::TEXT,
+                    buyer_name,
+                    item_id,
+                    item_name,
+                    quantity,
+                    unit_price,
+                    median_unit_price,
+                    price_deviation_pct,
+                    daily_voucher_count,
+                    daily_total_eur,
+                    estimated_overpayment_eur,
+                    anomaly_category,
+                    procurement_risk_level,
+                    has_3way_match_variance
+                FROM v_procurement_price_anomalies
+                WHERE anomaly_category <> 'NORMAL'
+            """
+            if risk_level:
+                cur.execute(
+                    base_sql + " AND procurement_risk_level = %s "
+                    "ORDER BY estimated_overpayment_eur DESC NULLS LAST;",
+                    (risk_level,),
+                )
+            else:
+                cur.execute(
+                    base_sql + " ORDER BY estimated_overpayment_eur DESC NULLS LAST;"
+                )
+            rows = cur.fetchall()
+
+        records = [
+            ProcurementAnomalyRecord(
+                line_id=int(r[0]),
+                txn_id=int(r[1]),
+                reference_no=str(r[2]),
+                txn_date=str(r[3]),
+                buyer_name=str(r[4]),
+                item_id=int(r[5]),
+                item_name=str(r[6]),
+                quantity=int(r[7]),
+                unit_price=float(r[8]),
+                median_unit_price=float(r[9]),
+                price_deviation_pct=float(r[10]),
+                daily_voucher_count=int(r[11]),
+                daily_total_eur=float(r[12]),
+                estimated_overpayment_eur=float(r[13] or 0.0),
+                anomaly_category=str(r[14]),
+                procurement_risk_level=str(r[15]),
+                has_3way_match_variance=bool(r[16]),
+            )
+            for r in rows
+        ]
+        total_overpay = round(sum(rec.estimated_overpayment_eur for rec in records), 2)
+        return ProcurementAnomaliesResponse(
+            count=len(records),
+            total_estimated_overpayment_eur=total_overpay,
+            records=records,
+        )
+    finally:
+        conn.close()
+
+
+@app.get(
+    "/api/v1/cases/summary",
+    response_model=CaseSummaryResponse,
+    tags=["Case Recovery"],
+)
+def get_cases_summary(_api_key: str = Depends(verify_api_key)):
+    """Return cash recovery and case status breakdown from v_case_resolution_summary."""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    case_status,
+                    total_cases,
+                    total_exposure_eur,
+                    total_recovered_eur,
+                    recovery_rate_pct
+                FROM v_case_resolution_summary;
+                """
+            )
+            rows = cur.fetchall()
+
+        breakdown = [
+            CaseSummaryItem(
+                case_status=str(r[0]),
+                total_cases=int(r[1]),
+                total_exposure_eur=float(r[2] or 0.0),
+                total_recovered_eur=float(r[3] or 0.0),
+                recovery_rate_pct=float(r[4] or 0.0),
+            )
+            for r in rows
+        ]
+        tot_cases = sum(item.total_cases for item in breakdown)
+        tot_exp = round(sum(item.total_exposure_eur for item in breakdown), 2)
+        tot_rec = round(sum(item.total_recovered_eur for item in breakdown), 2)
+        overall_rate = round((tot_rec / tot_exp) * 100.0, 2) if tot_exp > 0 else 0.0
+        return CaseSummaryResponse(
+            total_cases=tot_cases,
+            total_exposure_eur=tot_exp,
+            total_recovered_eur=tot_rec,
+            overall_recovery_rate_pct=overall_rate,
+            breakdown=breakdown,
+        )
+    finally:
+        conn.close()
+
+
+@app.post(
+    "/api/v1/cases/resolve",
+    response_model=CaseResolveResponse,
+    tags=["Case Recovery"],
+)
+def resolve_audit_case(
+    payload: CaseResolveRequest,
+    _api_key: str = Depends(verify_api_key),
+):
+    """Upsert an audit case resolution and record immutable state-machine transition."""
+    allowed_statuses = {
+        "OPEN",
+        "UNDER_INVESTIGATION",
+        "CONFIRMED_FRAUD",
+        "FALSE_POSITIVE",
+        "RECOVERED",
+    }
+    if payload.case_status not in allowed_statuses:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid case_status '{payload.case_status}'. Allowed: {sorted(allowed_statuses)}",
+        )
+    if not payload.assigned_auditor.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="assigned_auditor must not be empty.",
+        )
+    if payload.recovered_amount_eur < 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="recovered_amount_eur must be >= 0.",
+        )
+
+    conn = get_db_connection()
+    conn.autocommit = False
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM audit_logs WHERE log_id = %s;",
+                (payload.log_id,),
+            )
+            if cur.fetchone() is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"audit_logs.log_id={payload.log_id} not found.",
+                )
+
+            cur.execute(
+                """
+                INSERT INTO audit_case_resolutions (
+                    log_id,
+                    assigned_auditor,
+                    case_status,
+                    hr_action_taken,
+                    recovered_amount_eur
+                )
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (log_id) DO UPDATE
+                    SET assigned_auditor     = EXCLUDED.assigned_auditor,
+                        case_status          = EXCLUDED.case_status,
+                        hr_action_taken      = EXCLUDED.hr_action_taken,
+                        recovered_amount_eur = EXCLUDED.recovered_amount_eur
+                RETURNING
+                    case_id,
+                    log_id,
+                    assigned_auditor,
+                    case_status,
+                    hr_action_taken,
+                    recovered_amount_eur,
+                    resolution_history,
+                    updated_at;
+                """,
+                (
+                    payload.log_id,
+                    payload.assigned_auditor.strip(),
+                    payload.case_status,
+                    payload.hr_action_taken,
+                    round(float(payload.recovered_amount_eur), 2),
+                ),
+            )
+            r = cur.fetchone()
+        conn.commit()
+        return CaseResolveResponse(
+            case_id=int(r[0]),
+            log_id=int(r[1]),
+            assigned_auditor=str(r[2]),
+            case_status=str(r[3]),
+            hr_action_taken=str(r[4]) if r[4] is not None else None,
+            recovered_amount_eur=float(r[5] or 0.0),
+            resolution_history=list(r[6]) if r[6] else [],
+            updated_at=r[7].isoformat(),
+        )
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as exc:
+        conn.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to upsert case resolution: {exc}",
+        ) from exc
     finally:
         conn.close()

@@ -2,7 +2,8 @@
 app_dashboard.py
 ================
 Interactive Streamlit Dashboard for Operational Inventory Tracking,
-Supply Chain Anomaly Detection, CFO Decision Support & Cryptographic Audit (v4.1).
+Supply Chain Anomaly Detection, CFO Decision Support, Cryptographic Audit,
+Procurement Forensics & Case Recovery (v4.2).
 Run: streamlit run app_dashboard.py
 """
 
@@ -14,15 +15,17 @@ import psycopg2
 import plotly.express as px
 
 from analytics.alert_dispatcher import build_morning_briefing
+from analytics.etl_validator import validate_and_ingest_batch
 from analytics.executive_qa import (
     SUGGESTED_EXECUTIVE_PROMPTS,
     answer_executive_question,
 )
 from analytics.forensic_math import run_forensic_analysis
 from analytics.memo_generator import generate_audit_dossier
+from analytics.pitch_deck_generator import generate_pitch_deck
 
 st.set_page_config(
-    page_title="Operational Inventory Tracking & Executive Decision Support (v4.1)",
+    page_title="Operational Inventory Tracking & Forensic Command Center (v4.2)",
     page_icon="📦",
     layout="wide",
 )
@@ -185,7 +188,7 @@ if conn.closed:
 
 # ── Sidebar: Executive Excel Export & Environment Info ─────────
 with st.sidebar:
-    st.header("📊 Executive Reporting (v4.1)")
+    st.header("📊 Executive Reporting (v4.2)")
     st.caption(
         "Generate a formatted multi-sheet Excel dossier live from PostgreSQL "
         "(`v_audit_summary`, `audit_logs`, `physical_counts`)."
@@ -222,15 +225,15 @@ with st.sidebar:
 
     st.divider()
     st.markdown(
-        "**Architecture Version:** `v4.1`\n\n"
+        "**Architecture Version:** `v4.2`\n\n"
         f"**Database Host:** `{os.getenv('PGHOST', 'localhost')}`"
     )
 
 # ── Title & Header ───────────────────────────────────────────
-st.title("📦 Operational Inventory Tracking & Executive Decision Support (v4.1)")
+st.title("📦 Operational Inventory Tracking & Forensic Command Center (v4.2)")
 st.markdown(
-    "**Senior Data Architect Portfolio** — CFO Working Capital Simulator, Live Attack Defense, "
-    "Plain-English Q&A, SHA-256 Ledger & Real-Time Auditing."
+    "**Senior Data Architect Portfolio** — Procurement Forensics, Case Recovery State Machine, "
+    "ETL Quarantine Pipeline, CFO Simulator, SHA-256 Ledger & Real-Time Auditing."
 )
 
 
@@ -275,8 +278,9 @@ col4.metric("Phantom Return Shrinkage", f"€{phantom_loss:,.2f}", delta="11 Aud
 st.divider()
 
 # ── Navigation Tabs ───────────────────────────────────────────
-tab_exec, tab_risk, tab_audit, tab1, tab_v4, tab2, tab3 = st.tabs([
+tab_exec, tab_v42, tab_risk, tab_audit, tab1, tab_v4, tab2, tab3 = st.tabs([
     "👔 Executive & HRD Overview (Start Here)",
+    "⚖️ Case Recovery & Procurement Forensics (v4.2)",
     "🎯 Risk Profiling & Smart Reorder (v3.0)",
     "🚨 Forensic Audit & Incident Center",
     "📈 Anomaly 1: Month-End Hoarding Spike",
@@ -508,6 +512,38 @@ with tab_exec:
                 label="⬇️ Download Executive_Audit_Investigation_Memo.html",
                 data=memo_bytes,
                 file_name="Executive_Audit_Investigation_Memo.html",
+                mime="text/html",
+                width="stretch",
+            )
+
+        st.markdown("---")
+        st.markdown("**Boardroom 8-Slide HTML Pitch Deck (`v4.2`)**")
+        st.caption(
+            "Self-contained offline HTML presentation with keyboard navigation, "
+            "speaker notes toggle (`S`), and A4 Landscape Print-to-PDF support."
+        )
+        if st.button("📊 Generate Boardroom Pitch Deck (8 Slides HTML)", width="stretch", key="btn_gen_deck"):
+            deck_path = generate_pitch_deck()
+            with open(deck_path, "rb") as df_file:
+                st.session_state["pitch_deck_bytes"] = df_file.read()
+            st.success("Generated `reports/Executive_Board_Presentation.html`")
+
+        deck_bytes = st.session_state.get("pitch_deck_bytes")
+        if deck_bytes is None:
+            deck_default = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "reports",
+                "Executive_Board_Presentation.html",
+            )
+            if os.path.exists(deck_default):
+                with open(deck_default, "rb") as df_file:
+                    deck_bytes = df_file.read()
+
+        if deck_bytes is not None:
+            st.download_button(
+                label="⬇️ Download Executive_Board_Presentation.html",
+                data=deck_bytes,
+                file_name="Executive_Board_Presentation.html",
                 mime="text/html",
                 width="stretch",
             )
@@ -1122,3 +1158,284 @@ with tab3:
         st.dataframe(df_reorder, width="stretch", hide_index=True)
     else:
         st.success("All operational items currently maintain inventory levels safely above reorder points.")
+
+# ═════════════════════════════════════════════════════════════
+# TAB V4.2: CASE RECOVERY, PROCUREMENT FORENSICS & ETL QUARANTINE
+# ═════════════════════════════════════════════════════════════
+with tab_v42:
+    st.subheader("⚖️ Case Recovery State Machine, Procurement Forensics & ETL Quarantine (v4.2)")
+    st.markdown(
+        "Closing the audit loop from detection to cash recovery (`audit_case_resolutions`), "
+        "inbound vendor price-creep & split-PO forensics (`v_procurement_price_anomalies`), "
+        "and atomic data-quality quarantine (`etl_quarantine_logs`)."
+    )
+
+    # 1. Cash Recovery Rate Scorecard
+    st.markdown("### 💶 Cash Recovery Scorecard (`v_case_resolution_summary`)")
+    df_case_sum = pd.read_sql("SELECT * FROM v_case_resolution_summary;", conn)
+    tot_cases = int(df_case_sum["total_cases"].sum()) if not df_case_sum.empty else 0
+    tot_case_exp = float(df_case_sum["total_exposure_eur"].sum()) if not df_case_sum.empty else 0.0
+    tot_case_rec = float(df_case_sum["total_recovered_eur"].sum()) if not df_case_sum.empty else 0.0
+    overall_rec_pct = (tot_case_rec / tot_case_exp * 100.0) if tot_case_exp > 0 else 0.0
+
+    cr1, cr2, cr3, cr4 = st.columns(4)
+    cr1.metric("Tracked Audit Cases", f"{tot_cases:,}")
+    cr2.metric("Tracked Exposure (€)", f"€{tot_case_exp:,.2f}")
+    cr3.metric("Cash Recovered (€)", f"€{tot_case_rec:,.2f}")
+    cr4.metric("Overall Recovery Rate", f"{overall_rec_pct:.1f}%")
+
+    c_left, c_right = st.columns([1.1, 1.2])
+    with c_left:
+        if not df_case_sum.empty:
+            st.dataframe(df_case_sum, width="stretch", hide_index=True)
+    with c_right:
+        if not df_case_sum.empty:
+            fig_rec = px.bar(
+                df_case_sum,
+                x="case_status",
+                y=["total_exposure_eur", "total_recovered_eur"],
+                barmode="group",
+                title="Case Exposure vs Cash Recovered by Status (€ EUR)",
+                labels={"value": "Amount (€ EUR)", "case_status": "Status", "variable": "Metric"},
+            )
+            st.plotly_chart(fig_rec, width="stretch")
+
+    st.divider()
+
+    # 2. Case Resolution Registry & Live State-Machine Transition Form
+    st.markdown("### 🗂️ Audit Case Resolution Registry (`audit_case_resolutions`)")
+    df_cases = pd.read_sql(
+        """
+        SELECT
+            acr.case_id,
+            acr.log_id,
+            al.flag_type,
+            al.severity_level,
+            al.discrepancy_amount AS exposure_eur,
+            acr.assigned_auditor,
+            acr.case_status,
+            acr.recovered_amount_eur,
+            acr.hr_action_taken,
+            JSONB_ARRAY_LENGTH(acr.resolution_history) AS status_transitions,
+            acr.updated_at
+        FROM audit_case_resolutions acr
+        JOIN audit_logs al ON acr.log_id = al.log_id
+        ORDER BY acr.updated_at DESC, acr.case_id ASC;
+        """,
+        conn,
+    )
+
+    def style_case_status(val):
+        s = str(val)
+        if s == "RECOVERED":
+            return "background-color: #d4edda; color: #155724; font-weight: bold;"
+        if s == "CONFIRMED_FRAUD":
+            return "background-color: #f8d7da; color: #721c24; font-weight: bold;"
+        if s == "UNDER_INVESTIGATION":
+            return "background-color: #fff3cd; color: #856404; font-weight: bold;"
+        return "background-color: #e2e3e5; color: #383d41; font-weight: bold;"
+
+    if not df_cases.empty:
+        st.dataframe(
+            df_cases.style.map(style_case_status, subset=["case_status"]),
+            width="stretch",
+            hide_index=True,
+        )
+
+    f_col, h_col = st.columns([1.2, 1.0])
+    with f_col:
+        st.markdown("**Update / Resolve Audit Case (State-Machine Triggered)**")
+        log_options = df_cases["log_id"].tolist() if not df_cases.empty else [1]
+        with st.form("v42_case_resolve_form"):
+            sel_log_id = st.selectbox("Audit Log ID (`log_id`)", options=log_options)
+            auditor_in = st.text_input("Assigned Auditor", value="Klaus Mueller")
+            status_in = st.selectbox(
+                "Case Status",
+                options=[
+                    "OPEN",
+                    "UNDER_INVESTIGATION",
+                    "CONFIRMED_FRAUD",
+                    "FALSE_POSITIVE",
+                    "RECOVERED",
+                ],
+                index=4,
+            )
+            rec_eur_in = st.number_input("Recovered Amount (€)", min_value=0.0, value=95.0, step=5.0)
+            hr_act_in = st.text_input(
+                "HR / Recovery Action Taken",
+                value="Payroll deduction completed and written warning logged",
+            )
+            submit_case = st.form_submit_button("💾 Save Case Transition")
+
+        if submit_case:
+            w_conn = open_sandbox_connection()
+            try:
+                with w_conn.cursor() as w_cur:
+                    w_cur.execute(
+                        """
+                        INSERT INTO audit_case_resolutions (
+                            log_id, assigned_auditor, case_status,
+                            hr_action_taken, recovered_amount_eur
+                        )
+                        VALUES (%s, %s, %s, %s, %s)
+                        ON CONFLICT (log_id) DO UPDATE
+                            SET assigned_auditor     = EXCLUDED.assigned_auditor,
+                                case_status          = EXCLUDED.case_status,
+                                hr_action_taken      = EXCLUDED.hr_action_taken,
+                                recovered_amount_eur = EXCLUDED.recovered_amount_eur
+                        RETURNING case_id, JSONB_ARRAY_LENGTH(resolution_history);
+                        """,
+                        (int(sel_log_id), auditor_in.strip(), status_in, hr_act_in, float(rec_eur_in)),
+                    )
+                    upd_case_id, hist_len = w_cur.fetchone()
+                w_conn.commit()
+                st.success(
+                    f"Case #{upd_case_id} (`log_id={sel_log_id}`) updated to `{status_in}` "
+                    f"({hist_len} recorded state transitions). Refresh or scroll to view updates."
+                )
+            except Exception as exc:
+                w_conn.rollback()
+                st.error(f"Case update failed: {exc}")
+            finally:
+                w_conn.close()
+
+    with h_col:
+        st.markdown("**Inspect Immutable State-Machine History (`resolution_history` JSONB)**")
+        if not df_cases.empty:
+            hist_log_id = st.selectbox(
+                "Select Case Log ID for Audit Trail",
+                options=df_cases["log_id"].tolist(),
+                key="v42_hist_log_select",
+            )
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT resolution_history FROM audit_case_resolutions WHERE log_id = %s;",
+                    (int(hist_log_id),),
+                )
+                h_row = cur.fetchone()
+            st.json(h_row[0] if h_row else [])
+
+    st.divider()
+
+    # 3. Inbound Procurement Forensics
+    st.markdown("### 🛒 Inbound Procurement Forensics (`v_procurement_price_anomalies`)")
+    df_proc = pd.read_sql(
+        """
+        SELECT
+            reference_no,
+            txn_date::DATE AS po_date,
+            buyer_name,
+            item_name,
+            quantity,
+            unit_price,
+            median_unit_price,
+            price_deviation_pct,
+            daily_voucher_count,
+            daily_total_eur,
+            estimated_overpayment_eur,
+            anomaly_category,
+            procurement_risk_level,
+            has_3way_match_variance
+        FROM v_procurement_price_anomalies
+        WHERE anomaly_category <> 'NORMAL';
+        """,
+        conn,
+    )
+
+    pm1, pm2, pm3, pm4 = st.columns(4)
+    pm1.metric("Flagged Inbound POs", f"{len(df_proc):,}")
+    overpay_sum = float(df_proc["estimated_overpayment_eur"].sum()) if not df_proc.empty else 0.0
+    pm2.metric("Est. Overpayment (€)", f"€{overpay_sum:,.2f}")
+    crit_po_cnt = int((df_proc["procurement_risk_level"] == "CRITICAL").sum()) if not df_proc.empty else 0
+    pm3.metric("CRITICAL Risk POs", f"{crit_po_cnt:,}")
+    wm3_cnt = int(df_proc["has_3way_match_variance"].sum()) if not df_proc.empty else 0
+    pm4.metric("3-Way Match Qty Variances", f"{wm3_cnt:,}")
+
+    if not df_proc.empty:
+        fig_proc = px.bar(
+            df_proc,
+            x="reference_no",
+            y="estimated_overpayment_eur",
+            color="anomaly_category",
+            hover_data=["item_name", "price_deviation_pct", "daily_voucher_count", "has_3way_match_variance"],
+            title="Flagged Purchase Orders — Overpayment & Anomaly Classification (€ EUR)",
+            labels={"reference_no": "PO Reference", "estimated_overpayment_eur": "Overpayment (€ EUR)"},
+        )
+        st.plotly_chart(fig_proc, width="stretch")
+
+        def style_proc_risk(val):
+            if str(val) == "CRITICAL":
+                return "background-color: #f8d7da; color: #721c24; font-weight: bold;"
+            if str(val) == "HIGH":
+                return "background-color: #fff3cd; color: #856404; font-weight: bold;"
+            return ""
+
+        st.dataframe(
+            df_proc.style.map(style_proc_risk, subset=["procurement_risk_level"]),
+            width="stretch",
+            hide_index=True,
+        )
+
+    st.divider()
+
+    # 4. Atomic ETL Quarantine Simulator
+    st.markdown("### 🚧 Atomic ETL Quarantine Pipeline (`analytics/etl_validator.py`)")
+    st.caption(
+        "Simulates ingesting a mixed batch (3 clean rows + 3 poisoned rows with negative quantity, "
+        "nonexistent SKU `9999` / warehouse `99`, future date `2099-01-01`, and duplicate `reference_no`) "
+        "with `dry_run=True` so operational ledgers stay clean while invalid rows quarantine to `etl_quarantine_logs`."
+    )
+    if st.button("🧪 Run ETL Quarantine Simulator", width="stretch", key="btn_run_etl_sim"):
+        sim_df = pd.DataFrame(
+            {
+                "txn_type": ["ISSUE", "RECEIVING", "ISSUE", "ADJUSTMENT", "ISSUE", "ISSUE"],
+                "location_id": [1, 1, 1, 1, 1, 1],
+                "warehouse_id": [1, 1, 99, 1, 1, 1],
+                "user_id": [3, 2, 3, 6, 3, 3],
+                "reference_no": [
+                    "STREAMLIT-SIM-001",
+                    "STREAMLIT-SIM-002",
+                    "STREAMLIT-SIM-003",
+                    "STREAMLIT-SIM-004",
+                    "STREAMLIT-SIM-005",
+                    "STREAMLIT-SIM-005",
+                ],
+                "department_requestor": ["Housekeeping", "Procurement", "F&B", "Mgmt", "Front Desk", "Spa"],
+                "txn_date": [
+                    "2026-10-01",
+                    "2026-10-02",
+                    "2026-10-03",
+                    "2099-01-01",
+                    "2026-10-05",
+                    "2026-10-06",
+                ],
+                "item_id": [2, 3, 9999, 4, 1, 1],
+                "quantity": [50, 200, 10, -5, 30, 25],
+                "unit_price": [0.22, 0.22, 0.30, 0.25, 0.15, 0.15],
+            }
+        )
+        st.session_state["etl_sim_res"] = validate_and_ingest_batch(
+            sim_df, source_system="STREAMLIT_ETL_SIM", dry_run=True
+        )
+
+    if "etl_sim_res" in st.session_state:
+        er = st.session_state["etl_sim_res"]
+        e1, e2, e3, e4 = st.columns(4)
+        e1.metric("Batch Quality Score", f"{er['data_quality_score_pct']:.1f}%")
+        e2.metric("Total Input Rows", er["total_rows"])
+        e3.metric("Clean Rows Passed", er["passed_rows"])
+        e4.metric("Quarantined Rows", er["quarantined_rows"])
+        st.warning("Quarantine Rejection Reasons:\n- " + "\n- ".join(er["quarantine_reasons"]))
+
+    df_q_logs = pd.read_sql(
+        """
+        SELECT quarantine_id, batch_id, source_system, row_index, rejection_reason, quarantined_at
+        FROM etl_quarantine_logs
+        ORDER BY quarantine_id DESC
+        LIMIT 10;
+        """,
+        conn,
+    )
+    if not df_q_logs.empty:
+        st.markdown("**Recent `etl_quarantine_logs` Entries**")
+        st.dataframe(df_q_logs, width="stretch", hide_index=True)
