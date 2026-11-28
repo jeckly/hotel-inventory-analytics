@@ -18,11 +18,33 @@ services:
       - ./05_auto_deduct_trigger.sql:/docker-entrypoint-initdb.d/04_auto_deduct_trigger.sql:ro
       - ./05_reconciliation.sql:/docker-entrypoint-initdb.d/05_reconciliation.sql:ro
       - ./07_risk_and_forecasting.sql:/docker-entrypoint-initdb.d/06_risk_and_forecasting.sql:ro
+      - ./08_cryptographic_ledger.sql:/docker-entrypoint-initdb.d/07_cryptographic_ledger.sql:ro
+      - ./09_performance_tuning.sql:/docker-entrypoint-initdb.d/08_performance_tuning.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-postgres} -d ${PGDATABASE:-inventory_db}"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hotel_inventory_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-inventory_db}
+      PGUSER: ${PGUSER:-postgres}
+      PGPASSWORD: ${PGPASSWORD:-postgres}
+      AUDIT_API_KEY: ${AUDIT_API_KEY:-hotel-audit-dev-key-2026}
+    ports:
+      - "8000:8000"
 
   dashboard:
     build:

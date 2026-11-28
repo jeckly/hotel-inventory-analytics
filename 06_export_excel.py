@@ -59,7 +59,6 @@ def create_executive_report():
     font_kpi_label = Font(name="Calibri", size=9, bold=True, color="595959")
     font_kpi_val = Font(name="Calibri", size=16, bold=True, color="1B365D")
     font_data = Font(name="Calibri", size=10, color="000000")
-    font_data_bold = Font(name="Calibri", size=10, bold=True, color="000000")
     font_total = Font(name="Calibri", size=11, bold=True, color="1B365D")
 
     # Severity Fonts & Fills
@@ -76,7 +75,6 @@ def create_executive_report():
 
     # Fills
     fill_navy = PatternFill("solid", fgColor="1B365D")
-    fill_navy_sub = PatternFill("solid", fgColor="2C5E8A")
     fill_zebra_even = PatternFill("solid", fgColor="F9FAFB")
     fill_zebra_odd = PatternFill("solid", fgColor="FFFFFF")
     fill_kpi = PatternFill("solid", fgColor="F0F4F8")
@@ -90,10 +88,6 @@ def create_executive_report():
         top=Side(border_style="thin", color="1B365D"),
         bottom=Side(border_style="double", color="1B365D")
     )
-    border_kpi = Border(
-        left=Side(border_style="medium", color="1B365D"),
-        right=border_thin, top=border_thin, bottom=border_thin
-    )
 
     # Alignments
     align_center = Alignment(horizontal="center", vertical="center")
@@ -105,8 +99,6 @@ def create_executive_report():
     FMT_CURRENCY = '€#,##0.00'
     FMT_QTY = '#,##0'
     FMT_PERCENT = '0.0%'
-    FMT_DATE = 'YYYY-MM-DD'
-    FMT_DATETIME = 'YYYY-MM-DD HH:MM:SS'
 
     # ─────────────────────────────────────────────────────────────
     #  SHEET 1: Executive Summary & Anomaly Analytics
@@ -117,12 +109,16 @@ def create_executive_report():
     # Title Header
     ws1["A1"] = "🏨 MULTI-FACILITY FORENSIC AUDIT & INVENTORY CONTROL REPORT"
     ws1["A1"].font = font_title
-    ws1["A2"] = f"Executive Intelligence Dossier — Generated on {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | Target: Grand Hotel Berlin, München, Frankfurt, Hamburg"
+    ws1["A2"] = (
+        f"Executive Intelligence Dossier — Generated on "
+        f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} | "
+        "Target: Grand Hotel Berlin, München, Frankfurt, Hamburg"
+    )
     ws1["A2"].font = font_subtitle
 
     # Fetch Summary Data
     cur.execute("""
-        SELECT 
+        SELECT
             flag_type,
             severity_level,
             total_incidents,
@@ -140,14 +136,6 @@ def create_executive_report():
     total_units = sum(r[3] for r in summary_rows)
     total_loss = sum(r[4] for r in summary_rows)
     critical_incidents = sum(r[2] for r in summary_rows if r[1] == 'CRITICAL')
-
-    # KPI Block (Rows 4-5)
-    kpis = [
-        ("TOTAL VERIFIED INCIDENTS", f"{total_incidents:,}", "B4:C5"),
-        ("UNITS DISCREPANCY", f"{int(total_units):,} Units", "D4:E5"),
-        ("TOTAL AT-RISK CAPITAL", f"€{total_loss:,.2f}", "F4:G5"),
-        ("CRITICAL THREAT CASES", f"{critical_incidents:,} Incidents", "H4:H5"),
-    ]
 
     ws1.row_dimensions[4].height = 18
     ws1.row_dimensions[5].height = 28
@@ -176,7 +164,7 @@ def create_executive_report():
         # Values
         ws1.cell(row=curr_row, column=1, value=idx).alignment = align_center
         ws1.cell(row=curr_row, column=2, value=r[0]).alignment = align_left
-        
+
         # Severity pill
         sev_cell = ws1.cell(row=curr_row, column=3, value=r[1])
         sev_cell.alignment = align_center
@@ -227,7 +215,7 @@ def create_executive_report():
     ws1.cell(row=curr_row, column=1, value="")
     ws1.cell(row=curr_row, column=2, value="TOTAL FORENSIC AUDIT IMPACT").alignment = align_left
     ws1.cell(row=curr_row, column=3, value="")
-    
+
     c_tot_inc = ws1.cell(row=curr_row, column=4, value=total_incidents)
     c_tot_inc.number_format = FMT_QTY
     c_tot_inc.alignment = align_right
@@ -276,7 +264,6 @@ def create_executive_report():
         for r_kpi in (4, 5):
             ws1.cell(row=r_kpi, column=c_idx).border = cell_border
 
-
     # ─────────────────────────────────────────────────────────────
     #  SHEET 2: Top 50 Critical Anomaly Logs
     # ─────────────────────────────────────────────────────────────
@@ -285,7 +272,10 @@ def create_executive_report():
 
     ws2["A1"] = "🚨 TOP 50 CRITICAL & HIGH-SEVERITY INCIDENT AUDIT TRAIL"
     ws2["A1"].font = font_title
-    ws2["A2"] = "Real-time records intercepted by database trigger trg_audit_anomaly_check & physical stock opname procedures"
+    ws2["A2"] = (
+        "Real-time records intercepted by database trigger "
+        "trg_audit_anomaly_check & physical stock opname procedures"
+    )
     ws2["A2"].font = font_subtitle
 
     headers_s2 = [
@@ -302,7 +292,7 @@ def create_executive_report():
         cell.border = cell_border
 
     cur.execute("""
-        SELECT 
+        SELECT
             al.log_id,
             al.log_timestamp,
             al.flag_type,
@@ -319,12 +309,12 @@ def create_executive_report():
         LEFT JOIN item_categories c ON i.category_id = c.category_id
         LEFT JOIN transactions t ON al.transaction_id = t.txn_id
         LEFT JOIN transaction_lines tl ON al.transaction_id = tl.txn_id AND al.item_id = tl.item_id
-        ORDER BY 
-            CASE al.severity_level 
-                WHEN 'CRITICAL' THEN 1 
-                WHEN 'HIGH' THEN 2 
-                WHEN 'MEDIUM' THEN 3 
-                ELSE 4 
+        ORDER BY
+            CASE al.severity_level
+                WHEN 'CRITICAL' THEN 1
+                WHEN 'HIGH' THEN 2
+                WHEN 'MEDIUM' THEN 3
+                ELSE 4
             END,
             al.log_timestamp DESC,
             al.discrepancy_amount DESC
@@ -338,7 +328,7 @@ def create_executive_report():
         row_fill = fill_zebra_even if idx % 2 == 0 else fill_zebra_odd
 
         ws2.cell(row=curr_row, column=1, value=r[0]).alignment = align_center
-        
+
         c_ts = ws2.cell(row=curr_row, column=2, value=r[1].strftime('%Y-%m-%d %H:%M'))
         c_ts.alignment = align_center
 
@@ -381,7 +371,6 @@ def create_executive_report():
 
         curr_row += 1
 
-
     # ─────────────────────────────────────────────────────────────
     #  SHEET 3: Physical Stock Opname Reconciliation Results
     # ─────────────────────────────────────────────────────────────
@@ -407,7 +396,7 @@ def create_executive_report():
         cell.border = cell_border
 
     cur.execute("""
-        SELECT 
+        SELECT
             pc.count_id,
             pc.count_date,
             w.warehouse_name,
@@ -536,7 +525,6 @@ def create_executive_report():
         c.fill = fill_total
         c.font = font_total
         c.border = border_total
-
 
     # ─────────────────────────────────────────────────────────────
     #  Auto-fit column widths across all sheets

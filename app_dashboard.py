@@ -2,7 +2,7 @@
 app_dashboard.py
 ================
 Interactive Streamlit Dashboard for Operational Inventory Tracking,
-Supply Chain Anomaly Detection & Predictive Risk Profiling (v3.0).
+Supply Chain Anomaly Detection, Predictive Risk & Forensic Ledger (v4.0).
 Run: streamlit run app_dashboard.py
 """
 
@@ -13,8 +13,10 @@ import pandas as pd
 import psycopg2
 import plotly.express as px
 
+from analytics.forensic_math import run_forensic_analysis
+
 st.set_page_config(
-    page_title="Operational Inventory Tracking & Risk Analytics (v3.0)",
+    page_title="Operational Inventory Tracking & Forensic Analytics (v4.0)",
     page_icon="📦",
     layout="wide",
 )
@@ -92,16 +94,17 @@ with st.sidebar:
 
     st.divider()
     st.markdown(
-        "**Architecture Version:** `v3.0`\n\n"
+        "**Architecture Version:** `v4.0`\n\n"
         f"**Database Host:** `{os.getenv('PGHOST', 'localhost')}`"
     )
 
 # ── Title & Header ───────────────────────────────────────────
-st.title("📦 Operational Inventory Tracking & Risk Analytics (v3.0)")
+st.title("📦 Operational Inventory Tracking & Forensic Analytics (v4.0)")
 st.markdown(
-    "**Senior Data Architect Portfolio** — Predictive Risk Scoring, Clean Reorder Forecasting, "
-    "& Real-Time Forensic Auditing across German Properties."
+    "**Senior Data Architect Portfolio** — Cryptographic SHA-256 Ledger, Benford's Law Forensics, "
+    "Predictive Risk Scoring & Real-Time Supply Chain Auditing across German Properties."
 )
+
 
 # ── Load Summary KPIs ─────────────────────────────────────────
 @st.cache_data(ttl=60)
@@ -132,6 +135,7 @@ def load_kpis():
 
     return total_txns, total_items, hoarding_cost, phantom_loss
 
+
 total_txns, total_items, hoarding_cost, phantom_loss = load_kpis()
 
 col1, col2, col3, col4 = st.columns(4)
@@ -143,10 +147,11 @@ col4.metric("Phantom Return Shrinkage", f"€{phantom_loss:,.2f}", delta="11 Aud
 st.divider()
 
 # ── Navigation Tabs ───────────────────────────────────────────
-tab_risk, tab_audit, tab1, tab2, tab3 = st.tabs([
+tab_risk, tab_audit, tab1, tab_v4, tab2, tab3 = st.tabs([
     "🎯 Risk Profiling & Smart Reorder (v3.0)",
     "🚨 Forensic Audit & Incident Center",
     "📈 Anomaly 1: Month-End Hoarding Spike",
+    "🔐 Cryptographic Ledger & Benford Lab (v4.0)",
     "🕵️ Anomaly 2: Minibar Phantom Returns Audit",
     "⚠️ Reorder Point & Safety Stock Alerts",
 ])
@@ -251,8 +256,9 @@ with tab_risk:
     # ── Section 2: Clean Reorder Recommendations ──────────────
     st.markdown("### 📦 Clean Baseline Reorder Recommendations (`v_clean_reorder_recommendation`)")
     st.info(
-        "💡 **Methodology**: Excludes all `HOARDING_ALERT` spikes when calculating organic daily & monthly demand. "
-        "Notice how legacy reorder thresholds inflated purchasing targets and created excessive overstock capital lockup."
+        "💡 **Methodology**: Excludes all `HOARDING_ALERT` spikes when calculating organic daily & "
+        "monthly demand. Notice how legacy reorder thresholds inflated purchasing targets and created "
+        "excessive overstock capital lockup."
     )
 
     col_f1, col_f2 = st.columns([1.2, 1.0])
@@ -345,9 +351,24 @@ with tab_audit:
 
     # Top summary metrics
     m1, m2, m3 = st.columns(3)
-    m1.metric("Total Dana Berisiko (Capital at Risk)", "€71,812.63", delta="1,028 Anomaly Events", delta_color="inverse")
-    m2.metric("Kasus Retur Fiktif (Phantom Returns)", "71 Incidents", delta="€905.90 Shrinkage", delta_color="inverse")
-    m3.metric("Lonjakan Akhir Bulan (Hoarding Alerts)", "957 Incidents", delta="€70,906.73 Budget Flushing", delta_color="inverse")
+    m1.metric(
+        "Total Dana Berisiko (Capital at Risk)",
+        "€71,812.63",
+        delta="1,028 Anomaly Events",
+        delta_color="inverse",
+    )
+    m2.metric(
+        "Kasus Retur Fiktif (Phantom Returns)",
+        "71 Incidents",
+        delta="€905.90 Shrinkage",
+        delta_color="inverse",
+    )
+    m3.metric(
+        "Lonjakan Akhir Bulan (Hoarding Alerts)",
+        "957 Incidents",
+        delta="€70,906.73 Budget Flushing",
+        delta_color="inverse",
+    )
 
     st.divider()
 
@@ -361,7 +382,7 @@ with tab_audit:
     # Section 1: Executive Audit Summary (v_audit_summary)
     st.markdown("### 📊 Executive Audit Summary (`v_audit_summary`)")
     q_summary = """
-        SELECT 
+        SELECT
             flag_type,
             severity_level,
             total_incidents,
@@ -382,7 +403,7 @@ with tab_audit:
     # Section 2: Recent 20 Suspicious Transactions from audit_logs
     st.markdown("### 🔍 20 Log Transaksi Mencurigakan Terbaru (`audit_logs`)")
     q_recent = """
-        SELECT 
+        SELECT
             al.log_id,
             al.log_timestamp::TIMESTAMP(0) AS timestamp,
             al.flag_type,
@@ -412,13 +433,13 @@ with tab_audit:
 with tab1:
     st.subheader("Daily Inventory Stock Outflow (ISSUE Dynamics)")
     st.info(
-        "💡 **Business Insight**: A massive surge in inventory requisitions occurs on the 28th–31st of each calendar month. "
-        "Departmental managers tend to exhaust remaining monthly budget allocations or stockpile operational goods ('budget flushing') "
-        "prior to accounting period closure."
+        "💡 **Business Insight**: A massive surge in inventory requisitions occurs on the 28th–31st "
+        "of each calendar month. Departmental managers tend to exhaust remaining monthly budget "
+        "allocations or stockpile operational goods ('budget flushing') prior to accounting closure."
     )
 
     q_daily = """
-        SELECT 
+        SELECT
             EXTRACT(DAY FROM t.txn_date)::INT AS day_of_month,
             CASE WHEN EXTRACT(DAY FROM t.txn_date) >= 28 THEN 'Month-End (Days 28-31)'
                  ELSE 'Normal Operating Days (Days 1-27)'
@@ -453,7 +474,7 @@ with tab1:
     with col_t1:
         st.markdown("#### 🏢 Month-End Outflow by Requesting Department")
         q_dept = """
-            SELECT 
+            SELECT
                 t.department_requestor AS department,
                 COUNT(DISTINCT t.txn_id) AS total_orders,
                 SUM(tl.quantity) AS total_units,
@@ -480,7 +501,7 @@ with tab1:
     with col_t2:
         st.markdown("#### 📋 Quantitative Comparative Summary")
         q_comp = """
-            SELECT 
+            SELECT
                 CASE WHEN EXTRACT(DAY FROM t.txn_date) >= 28 THEN 'Month-End (Days 28-31)'
                      ELSE 'Normal Operating Days (Days 1-27)'
                 END AS operational_period,
@@ -498,9 +519,137 @@ with tab1:
         st.dataframe(df_comp, width="stretch", hide_index=True)
 
         st.warning(
-            "📌 **Policy Recommendation**: Enforce a *Quota-Based Requisition Cap* during the final 4 business days of each month "
-            "and adjust manager KPIs to decouple budget size from next year's operational allowances."
+            "📌 **Policy Recommendation**: Enforce a *Quota-Based Requisition Cap* during the "
+            "final 4 business days of each month and decouple manager KPIs from annual budget size."
         )
+
+# ═════════════════════════════════════════════════════════════
+# TAB V4.0: CRYPTOGRAPHIC LEDGER & BENFORD LAB
+# ═════════════════════════════════════════════════════════════
+with tab_v4:
+    st.subheader("🔐 Cryptographic Audit Ledger & Benford's Law Lab (v4.0)")
+    st.markdown(
+        "Immutable SHA-256 hash-chain verification (`fn_verify_audit_chain()`) paired with "
+        "Benford's Law First-Digit Diagnostics & MAD Modified Z-Score outlier detection."
+    )
+
+    # ── 1. SHA-256 Chain Integrity Check ──────────────────────
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT is_valid, total_checked, broken_at_log_id, verification_message "
+            "FROM fn_verify_audit_chain();"
+        )
+        chain_res = cur.fetchone()
+
+    is_chain_valid = bool(chain_res[0]) if chain_res else False
+    total_chain_rows = int(chain_res[1]) if chain_res else 0
+    broken_log_id = chain_res[2] if chain_res else None
+    chain_msg = str(chain_res[3]) if chain_res else "Unavailable"
+
+    if is_chain_valid:
+        st.success(f"🟢 **LEDGER INTEGRITY VERIFIED** — {chain_msg}")
+    else:
+        st.error(f"🔴 **TAMPER ALERT DETECTED** — {chain_msg}")
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Cryptographic Chain Status", "VALID ✅" if is_chain_valid else "TAMPERED 🚨")
+    c2.metric("Verified Append-Only Records", f"{total_chain_rows:,} Rows")
+    c3.metric("Broken Link Log ID", str(broken_log_id) if broken_log_id else "None (0 Breaks)")
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                log_id,
+                log_timestamp::TIMESTAMP(0) AS timestamp,
+                flag_type,
+                severity_level,
+                LEFT(prev_hash, 16) || '...' AS prev_hash_prefix,
+                LEFT(row_hash, 16) || '...' AS row_hash_prefix
+            FROM audit_logs
+            ORDER BY log_id DESC
+            LIMIT 8;
+            """
+        )
+        hash_cols = [d[0] for d in cur.description]
+        df_hashes = pd.DataFrame(cur.fetchall(), columns=hash_cols)
+
+    st.markdown("#### ⛓️ Latest Immutable SHA-256 Hash Chain Entries")
+    st.dataframe(df_hashes, width="stretch", hide_index=True)
+
+    st.divider()
+
+    # ── 2. Benford's Law & MAD Z-Score Forensic Lab ───────────
+    st.markdown("### 📐 Statistical Fraud Forensics (Benford's Law & MAD Modified Z-Score)")
+
+    @st.cache_data(ttl=120)
+    def load_v4_forensics():
+        return run_forensic_analysis(output_json_path=None)
+
+    forensic_res = load_v4_forensics()
+    benford_mode = st.radio(
+        "Select Target Signal for Benford First-Digit Analysis:",
+        options=["Monetary Amounts (€ EUR)", "Requisition Quantities (Units)"],
+        horizontal=True,
+        key="v4_benford_signal",
+    )
+
+    b_key = (
+        "benford_analysis_monetary_eur"
+        if benford_mode.startswith("Monetary")
+        else "benford_analysis_quantities"
+    )
+    b_stats = forensic_res[b_key]
+    mad_stats = forensic_res["mad_zscore_analysis"]
+
+    b1, b2, b3, b4 = st.columns(4)
+    b1.metric("Sample Size (N)", f"{b_stats['sample_size']:,}")
+    b2.metric(
+        "Pearson Chi-Square (df=8)",
+        f"{b_stats['chi_square']:.2f}",
+        delta=f"Critical α=0.05: {b_stats['chi_square_critical_95']}",
+        delta_color="normal" if b_stats["conformity_status"] == "CONFORMING" else "inverse",
+    )
+    b3.metric("Benford MAD Score", f"{b_stats['benford_mad']:.5f}", delta=b_stats["nigrini_band"])
+    b4.metric(
+        "Conformity Classification",
+        b_stats["conformity_status"],
+        delta=f"{mad_stats['total_outliers_detected']} MAD Outliers (|Z|>3.5)",
+        delta_color="off",
+    )
+
+    df_digits = pd.DataFrame(b_stats["digits"])
+    df_digits_melted = df_digits.melt(
+        id_vars=["digit"],
+        value_vars=["expected_pct", "observed_pct"],
+        var_name="Series",
+        value_name="Percentage (%)",
+    )
+    df_digits_melted["Series"] = df_digits_melted["Series"].map(
+        {"expected_pct": "Expected Benford (%)", "observed_pct": "Actual Observed (%)"}
+    )
+
+    fig_benford = px.bar(
+        df_digits_melted,
+        x="digit",
+        y="Percentage (%)",
+        color="Series",
+        barmode="group",
+        color_discrete_map={
+            "Expected Benford (%)": "#1B365D",
+            "Actual Observed (%)": "#d9534f"
+            if b_stats["conformity_status"] != "CONFORMING"
+            else "#2ca02c",
+        },
+        title=f"Benford's Law First-Digit Distribution — {benford_mode}",
+        labels={"digit": "Leading Digit (1–9)", "Percentage (%)": "Share (%)"},
+    )
+    fig_benford.update_layout(xaxis=dict(tickmode="linear", tick0=1, dtick=1))
+    st.plotly_chart(fig_benford, width="stretch")
+
+    st.markdown("#### 🎯 Top Statistical Outliers via Modified Z-Score (`|M_i| > 3.5`)")
+    df_mad_top = pd.DataFrame(mad_stats["top_15_outliers"])
+    st.dataframe(df_mad_top, width="stretch", hide_index=True)
 
 # ═════════════════════════════════════════════════════════════
 # TAB 2: PHANTOM RETURNS
@@ -508,14 +657,14 @@ with tab1:
 with tab2:
     st.subheader("Minibar Audit: Verified vs. Phantom Returns")
     st.info(
-        "💡 **Business Insight**: Across all recorded minibar return operations, **11 falsified return logs (Phantom Returns)** "
-        "were uncovered where return slips were authorized by room attendants, but physical inventory was never restocked into warehouse shelves. "
-        "This indicates material inventory shrinkage or administrative leakage."
+        "💡 **Business Insight**: Across all recorded minibar return operations, "
+        "**11 falsified return logs (Phantom Returns)** were uncovered where return slips were "
+        "authorized by room attendants, but physical inventory never reached warehouse shelves."
     )
 
     phantom_ids = (19, 110, 207, 256, 303, 390, 400, 473, 532, 541, 591)
     q_mb = f"""
-        SELECT 
+        SELECT
             t.txn_id,
             t.reference_no,
             t.txn_date::DATE AS return_date,
@@ -585,7 +734,7 @@ with tab2:
 with tab3:
     st.subheader("Inventory Stock Alerts: Below Reorder Point")
     q_reorder = """
-        SELECT 
+        SELECT
             i.item_code,
             i.item_name,
             ic.category_name AS category,

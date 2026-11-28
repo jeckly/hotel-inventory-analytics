@@ -1,4 +1,4 @@
-name: CI Validation — Python, SQL & Automated DB Tests
+name: CI Validation — Python, SQL, Security & Automated DB Tests
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   python-and-sql-validation:
-    name: Python Syntax, Lint & SQL Structure Check
+    name: Python Syntax, Flake8 Lint & SQL Structure Check
     runs-on: ubuntu-latest
 
     steps:
@@ -30,15 +30,19 @@ jobs:
           python -m py_compile \
             06_export_excel.py \
             app_dashboard.py \
+            analytics/forensic_math.py \
+            api/main.py \
+            scripts/benchmark_queries.py \
             generate_mock_data.py \
             generate_visualizations.py \
             setup_and_import_postgres.py \
-            tests/test_database_automation.py
+            tests/test_database_automation.py \
+            tests/test_v4_enterprise.py
 
-      - name: Python static check with flake8 (syntax & undefined names)
+      - name: Python lint check with flake8 (.flake8 max-line-length=120)
         run: |
-          flake8 06_export_excel.py app_dashboard.py tests/ \
-            --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 06_export_excel.py app_dashboard.py analytics/ api/ scripts/ tests/ \
+            --count --show-source --statistics
 
       - name: Verify SQL scripts structure and completeness
         run: |
@@ -51,6 +55,8 @@ jobs:
               "05_auto_deduct_trigger.sql": ["CREATE TRIGGER trg_auto_deduct_stock", "fn_auto_deduct_stock"],
               "05_reconciliation.sql": ["CREATE TABLE physical_counts", "CREATE OR REPLACE PROCEDURE sp_reconcile_physical_inventory"],
               "07_risk_and_forecasting.sql": ["CREATE OR REPLACE VIEW v_department_staff_risk", "CREATE OR REPLACE VIEW v_clean_reorder_recommendation"],
+              "08_cryptographic_ledger.sql": ["CREATE EXTENSION IF NOT EXISTS pgcrypto", "trg_audit_log_hash_chain", "trg_prevent_audit_tampering", "fn_verify_audit_chain"],
+              "09_performance_tuning.sql": ["CREATE MATERIALIZED VIEW mv_executive_kpi_cache", "fn_refresh_executive_kpi_cache"],
               "docker/02_docker_import_csv.sql": ["COPY locations", "COPY transaction_lines", "setval("],
           }
 
@@ -65,7 +71,7 @@ jobs:
           EOF
 
   postgres-integration-suite:
-    name: PostgreSQL 15 End-to-End Trigger & Unit Test Suite
+    name: PostgreSQL 15 End-to-End Ledger, API & Unit Test Suite
     runs-on: ubuntu-latest
 
     services:
@@ -98,7 +104,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Provision schema, load mock CSVs & deploy SQL modules
+      - name: Provision schema, load mock CSVs & deploy all v2–v4 SQL modules
         env:
           PGPASSWORD: postgres
         run: |
@@ -107,8 +113,10 @@ jobs:
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 05_auto_deduct_trigger.sql
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 05_reconciliation.sql
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 07_risk_and_forecasting.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 08_cryptographic_ledger.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 09_performance_tuning.sql
 
-      - name: Run automated database unittest suite
+      - name: Run full automated unittest suite (v3 + v4)
         env:
           PGHOST: localhost
           PGPORT: 5432
@@ -118,7 +126,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
 
-      - name: Verify Executive Excel report generation
+      - name: Verify Statistical Forensics, Benchmark & Excel Export
         env:
           PGHOST: localhost
           PGPORT: 5432
@@ -126,5 +134,9 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: postgres
         run: |
+          python analytics/forensic_math.py
+          python scripts/benchmark_queries.py
           python 06_export_excel.py
+          test -f reports/forensic_math_summary.json
+          test -f reports/benchmark_results.json
           test -f reports/Executive_Audit_Report.xlsx

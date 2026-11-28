@@ -1,7 +1,12 @@
 psycopg2-binary
 pandas
+numpy
 openpyxl
 streamlit
 plotly
 matplotlib
 seaborn
+fastapi
+uvicorn
+httpx
+flake8

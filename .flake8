@@ -1,0 +1,11 @@
+[flake8]
+max-line-length = 120
+exclude =
+    .git,
+    __pycache__,
+    venv,
+    .venv,
+    extracted_shift1,
+    extracted_shift2,
+    extracted_upload3,
+    ecommerce_reconciliation_template
