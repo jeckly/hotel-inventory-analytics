@@ -1,0 +1,38 @@
+[
+  {
+    "query": "Q1: Month-End Hoarding Breakdown (transactions x transaction_lines)",
+    "before_ms": 3.815,
+    "after_ms": 4.074,
+    "speedup_pct": -6.8,
+    "before_buffers": 58,
+    "after_buffers": 58,
+    "buffer_reduction_pct": 0.0
+  },
+  {
+    "query": "Q2: Specific SKU Consumption Rollup (Covering Index Scan)",
+    "before_ms": 0.52,
+    "after_ms": 0.446,
+    "speedup_pct": 14.2,
+    "before_buffers": 61,
+    "after_buffers": 20,
+    "buffer_reduction_pct": 67.2
+  },
+  {
+    "query": "Q3: Audit Summary Aggregation (audit_logs x transaction_lines x items)",
+    "before_ms": 3.036,
+    "after_ms": 2.176,
+    "speedup_pct": 28.3,
+    "before_buffers": 3228,
+    "after_buffers": 2070,
+    "buffer_reduction_pct": 35.9
+  },
+  {
+    "query": "Q4: Materialized KPI Cache Read (mv_executive_kpi_cache)",
+    "before_ms": 3.036,
+    "after_ms": 0.011,
+    "speedup_pct": 99.6,
+    "before_buffers": 3228,
+    "after_buffers": 1,
+    "buffer_reduction_pct": 100.0
+  }
+]

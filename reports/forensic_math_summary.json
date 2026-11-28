@@ -1,0 +1,450 @@
+{
+  "generated_at": "2026-11-28T03:59:01.221529+00:00",
+  "total_lines_analyzed": 2471,
+  "benford_analysis_monetary_eur": {
+    "sample_size": 2408,
+    "chi_square": 7.7211,
+    "chi_square_critical_95": 15.5073,
+    "benford_mad": 0.004902,
+    "nigrini_band": "Close Conformity",
+    "conformity_status": "CONFORMING",
+    "digits": [
+      {
+        "digit": 1,
+        "observed_count": 711,
+        "expected_count": 724.88,
+        "observed_pct": 29.53,
+        "expected_pct": 30.1,
+        "deviation_pct_pts": -0.58,
+        "chi_square_component": 0.266
+      },
+      {
+        "digit": 2,
+        "observed_count": 438,
+        "expected_count": 424.03,
+        "observed_pct": 18.19,
+        "expected_pct": 17.61,
+        "deviation_pct_pts": 0.58,
+        "chi_square_component": 0.46
+      },
+      {
+        "digit": 3,
+        "observed_count": 296,
+        "expected_count": 300.85,
+        "observed_pct": 12.29,
+        "expected_pct": 12.49,
+        "deviation_pct_pts": -0.2,
+        "chi_square_component": 0.078
+      },
+      {
+        "digit": 4,
+        "observed_count": 244,
+        "expected_count": 233.36,
+        "observed_pct": 10.13,
+        "expected_pct": 9.69,
+        "deviation_pct_pts": 0.44,
+        "chi_square_component": 0.485
+      },
+      {
+        "digit": 5,
+        "observed_count": 208,
+        "expected_count": 190.67,
+        "observed_pct": 8.64,
+        "expected_pct": 7.92,
+        "deviation_pct_pts": 0.72,
+        "chi_square_component": 1.575
+      },
+      {
+        "digit": 6,
+        "observed_count": 140,
+        "expected_count": 161.21,
+        "observed_pct": 5.81,
+        "expected_pct": 6.69,
+        "deviation_pct_pts": -0.88,
+        "chi_square_component": 2.79
+      },
+      {
+        "digit": 7,
+        "observed_count": 149,
+        "expected_count": 139.64,
+        "observed_pct": 6.19,
+        "expected_pct": 5.8,
+        "deviation_pct_pts": 0.39,
+        "chi_square_component": 0.627
+      },
+      {
+        "digit": 8,
+        "observed_count": 110,
+        "expected_count": 123.18,
+        "observed_pct": 4.57,
+        "expected_pct": 5.12,
+        "deviation_pct_pts": -0.55,
+        "chi_square_component": 1.409
+      },
+      {
+        "digit": 9,
+        "observed_count": 112,
+        "expected_count": 110.18,
+        "observed_pct": 4.65,
+        "expected_pct": 4.58,
+        "deviation_pct_pts": 0.08,
+        "chi_square_component": 0.03
+      }
+    ]
+  },
+  "benford_analysis_quantities": {
+    "sample_size": 2408,
+    "chi_square": 375.1017,
+    "chi_square_critical_95": 15.5073,
+    "benford_mad": 0.034677,
+    "nigrini_band": "Non-Conformity",
+    "conformity_status": "NON_CONFORMING_SUSPICIOUS",
+    "digits": [
+      {
+        "digit": 1,
+        "observed_count": 362,
+        "expected_count": 724.88,
+        "observed_pct": 15.03,
+        "expected_pct": 30.1,
+        "deviation_pct_pts": -15.07,
+        "chi_square_component": 181.66
+      },
+      {
+        "digit": 2,
+        "observed_count": 430,
+        "expected_count": 424.03,
+        "observed_pct": 17.86,
+        "expected_pct": 17.61,
+        "deviation_pct_pts": 0.25,
+        "chi_square_component": 0.084
+      },
+      {
+        "digit": 3,
+        "observed_count": 385,
+        "expected_count": 300.85,
+        "observed_pct": 15.99,
+        "expected_pct": 12.49,
+        "deviation_pct_pts": 3.49,
+        "chi_square_component": 23.536
+      },
+      {
+        "digit": 4,
+        "observed_count": 407,
+        "expected_count": 233.36,
+        "observed_pct": 16.9,
+        "expected_pct": 9.69,
+        "deviation_pct_pts": 7.21,
+        "chi_square_component": 129.205
+      },
+      {
+        "digit": 5,
+        "observed_count": 185,
+        "expected_count": 190.67,
+        "observed_pct": 7.68,
+        "expected_pct": 7.92,
+        "deviation_pct_pts": -0.24,
+        "chi_square_component": 0.169
+      },
+      {
+        "digit": 6,
+        "observed_count": 154,
+        "expected_count": 161.21,
+        "observed_pct": 6.4,
+        "expected_pct": 6.69,
+        "deviation_pct_pts": -0.3,
+        "chi_square_component": 0.322
+      },
+      {
+        "digit": 7,
+        "observed_count": 183,
+        "expected_count": 139.64,
+        "observed_pct": 7.6,
+        "expected_pct": 5.8,
+        "deviation_pct_pts": 1.8,
+        "chi_square_component": 13.461
+      },
+      {
+        "digit": 8,
+        "observed_count": 140,
+        "expected_count": 123.18,
+        "observed_pct": 5.81,
+        "expected_pct": 5.12,
+        "deviation_pct_pts": 0.7,
+        "chi_square_component": 2.298
+      },
+      {
+        "digit": 9,
+        "observed_count": 162,
+        "expected_count": 110.18,
+        "observed_pct": 6.73,
+        "expected_pct": 4.58,
+        "deviation_pct_pts": 2.15,
+        "chi_square_component": 24.367
+      }
+    ]
+  },
+  "mad_zscore_analysis": {
+    "threshold": 3.5,
+    "grouping": [
+      "department_requestor",
+      "item_id"
+    ],
+    "total_outliers_detected": 71,
+    "outlier_rate_pct": 2.87,
+    "department_breakdown": [
+      {
+        "department": "Engineering",
+        "outlier_lines": 11,
+        "total_flagged_qty": 726,
+        "total_flagged_value_eur": 1304.15,
+        "peak_modified_z": 40.47
+      },
+      {
+        "department": "Spa",
+        "outlier_lines": 14,
+        "total_flagged_qty": 1076,
+        "total_flagged_value_eur": 1097.7,
+        "peak_modified_z": 11.017
+      },
+      {
+        "department": "Housekeeping",
+        "outlier_lines": 14,
+        "total_flagged_qty": 730,
+        "total_flagged_value_eur": 677.01,
+        "peak_modified_z": 11.804
+      },
+      {
+        "department": "Laundry",
+        "outlier_lines": 9,
+        "total_flagged_qty": 714,
+        "total_flagged_value_eur": 607.75,
+        "peak_modified_z": 6.655
+      },
+      {
+        "department": "Front Office",
+        "outlier_lines": 4,
+        "total_flagged_qty": 283,
+        "total_flagged_value_eur": 475.9,
+        "peak_modified_z": 12.816
+      },
+      {
+        "department": "F&B",
+        "outlier_lines": 6,
+        "total_flagged_qty": 298,
+        "total_flagged_value_eur": 187.1,
+        "peak_modified_z": 9.274
+      },
+      {
+        "department": "Kitchen",
+        "outlier_lines": 6,
+        "total_flagged_qty": 352,
+        "total_flagged_value_eur": 170.26,
+        "peak_modified_z": 4.422
+      },
+      {
+        "department": "Minibar / Warehouse",
+        "outlier_lines": 7,
+        "total_flagged_qty": 98,
+        "total_flagged_value_eur": 104.25,
+        "peak_modified_z": 6.745
+      }
+    ],
+    "top_15_outliers": [
+      {
+        "txn_id": 761,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202609-610",
+        "department_requestor": "Engineering",
+        "item_code": "MNB-011",
+        "item_name": "Gummy Bears 100g",
+        "quantity": 88,
+        "line_value_eur": 44.0,
+        "modified_z_qty": 40.47,
+        "modified_z_value": 40.47,
+        "max_abs_modified_z": 40.47
+      },
+      {
+        "txn_id": 785,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202606-547",
+        "department_requestor": "Front Office",
+        "item_code": "AMN-011",
+        "item_name": "Cotton Buds Pack",
+        "quantity": 21,
+        "line_value_eur": 2.1,
+        "modified_z_qty": -12.816,
+        "modified_z_value": -12.815,
+        "max_abs_modified_z": 12.816
+      },
+      {
+        "txn_id": 780,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202604-255",
+        "department_requestor": "Housekeeping",
+        "item_code": "MNB-003",
+        "item_name": "Mineral Water 500ml",
+        "quantity": 51,
+        "line_value_eur": 15.3,
+        "modified_z_qty": 11.804,
+        "modified_z_value": 11.804,
+        "max_abs_modified_z": 11.804
+      },
+      {
+        "txn_id": 739,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202607-778",
+        "department_requestor": "Spa",
+        "item_code": "AMN-013",
+        "item_name": "Toilet Paper Roll",
+        "quantity": 74,
+        "line_value_eur": 25.9,
+        "modified_z_qty": 11.017,
+        "modified_z_value": 11.017,
+        "max_abs_modified_z": 11.017
+      },
+      {
+        "txn_id": 705,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202605-488",
+        "department_requestor": "F&B",
+        "item_code": "AMN-012",
+        "item_name": "Tissue Box",
+        "quantity": 93,
+        "line_value_eur": 55.8,
+        "modified_z_qty": 9.274,
+        "modified_z_value": 9.274,
+        "max_abs_modified_z": 9.274
+      },
+      {
+        "txn_id": 702,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202604-917",
+        "department_requestor": "Engineering",
+        "item_code": "MNB-005",
+        "item_name": "Pilsner Beer 330ml",
+        "quantity": 96,
+        "line_value_eur": 67.2,
+        "modified_z_qty": 8.278,
+        "modified_z_value": 8.278,
+        "max_abs_modified_z": 8.278
+      },
+      {
+        "txn_id": 687,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202605-691",
+        "department_requestor": "Spa",
+        "item_code": "AMN-012",
+        "item_name": "Tissue Box",
+        "quantity": 100,
+        "line_value_eur": 60.0,
+        "modified_z_qty": 8.217,
+        "modified_z_value": 8.217,
+        "max_abs_modified_z": 8.217
+      },
+      {
+        "txn_id": 758,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202606-686",
+        "department_requestor": "Front Office",
+        "item_code": "CHM-002",
+        "item_name": "Glass Cleaner 1L",
+        "quantity": 64,
+        "line_value_eur": 204.8,
+        "modified_z_qty": 8.094,
+        "modified_z_value": 8.094,
+        "max_abs_modified_z": 8.094
+      },
+      {
+        "txn_id": 342,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202609-668",
+        "department_requestor": "Housekeeping",
+        "item_code": "AMN-009",
+        "item_name": "Comb",
+        "quantity": 7,
+        "line_value_eur": 0.56,
+        "modified_z_qty": -7.998,
+        "modified_z_value": -7.998,
+        "max_abs_modified_z": 7.998
+      },
+      {
+        "txn_id": 343,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202609-631",
+        "department_requestor": "Housekeeping",
+        "item_code": "AMN-009",
+        "item_name": "Comb",
+        "quantity": 7,
+        "line_value_eur": 0.56,
+        "modified_z_qty": -7.998,
+        "modified_z_value": -7.998,
+        "max_abs_modified_z": 7.998
+      },
+      {
+        "txn_id": 668,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202609-549",
+        "department_requestor": "Front Office",
+        "item_code": "MNB-011",
+        "item_name": "Gummy Bears 100g",
+        "quantity": 98,
+        "line_value_eur": 49.0,
+        "modified_z_qty": 7.323,
+        "modified_z_value": 7.323,
+        "max_abs_modified_z": 7.323
+      },
+      {
+        "txn_id": 34,
+        "txn_type": "RETURN",
+        "reference_no": "RET-202605-212",
+        "department_requestor": "Minibar / Warehouse",
+        "item_code": "AMN-001",
+        "item_name": "Bath Soap 30g",
+        "quantity": 20,
+        "line_value_eur": 3.0,
+        "modified_z_qty": 6.745,
+        "modified_z_value": 6.745,
+        "max_abs_modified_z": 6.745
+      },
+      {
+        "txn_id": 428,
+        "txn_type": "RETURN",
+        "reference_no": "RET-202608-698",
+        "department_requestor": "Minibar / Warehouse",
+        "item_code": "CHM-003",
+        "item_name": "Disinfectant Concentrate 5L",
+        "quantity": 15,
+        "line_value_eur": 72.0,
+        "modified_z_qty": 6.745,
+        "modified_z_value": 6.745,
+        "max_abs_modified_z": 6.745
+      },
+      {
+        "txn_id": 765,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202605-185",
+        "department_requestor": "Laundry",
+        "item_code": "MNB-004",
+        "item_name": "Orange Juice 200ml",
+        "quantity": 91,
+        "line_value_eur": 72.8,
+        "modified_z_qty": 6.655,
+        "modified_z_value": 6.655,
+        "max_abs_modified_z": 6.655
+      },
+      {
+        "txn_id": 736,
+        "txn_type": "ISSUE",
+        "reference_no": "REQ-202604-745",
+        "department_requestor": "Engineering",
+        "item_code": "CHM-002",
+        "item_name": "Glass Cleaner 1L",
+        "quantity": 79,
+        "line_value_eur": 252.8,
+        "modified_z_qty": 6.07,
+        "modified_z_value": 6.07,
+        "max_abs_modified_z": 6.07
+      }
+    ]
+  }
+}
