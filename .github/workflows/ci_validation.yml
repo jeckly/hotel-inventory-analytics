@@ -30,14 +30,18 @@ jobs:
           python -m py_compile \
             06_export_excel.py \
             app_dashboard.py \
+            analytics/alert_dispatcher.py \
+            analytics/executive_qa.py \
             analytics/forensic_math.py \
+            analytics/memo_generator.py \
             api/main.py \
             scripts/benchmark_queries.py \
             generate_mock_data.py \
             generate_visualizations.py \
             setup_and_import_postgres.py \
             tests/test_database_automation.py \
-            tests/test_v4_enterprise.py
+            tests/test_v4_enterprise.py \
+            tests/test_v41_executive.py
 
       - name: Python lint check with flake8 (.flake8 max-line-length=120)
         run: |
@@ -57,6 +61,8 @@ jobs:
               "07_risk_and_forecasting.sql": ["CREATE OR REPLACE VIEW v_department_staff_risk", "CREATE OR REPLACE VIEW v_clean_reorder_recommendation"],
               "08_cryptographic_ledger.sql": ["CREATE EXTENSION IF NOT EXISTS pgcrypto", "trg_audit_log_hash_chain", "trg_prevent_audit_tampering", "fn_verify_audit_chain"],
               "09_performance_tuning.sql": ["CREATE MATERIALIZED VIEW mv_executive_kpi_cache", "fn_refresh_executive_kpi_cache"],
+              "10_rbac_security.sql": ["hotel_app_writer", "hotel_auditor_readonly", "CREATE OR REPLACE VIEW v_security_governance_status"],
+              "11_alert_dispatcher.sql": ["CREATE TABLE alert_outbox", "SLACK_FINANCE", "EMAIL_GM"],
               "docker/02_docker_import_csv.sql": ["COPY locations", "COPY transaction_lines", "setval("],
           }
 
@@ -115,8 +121,10 @@ jobs:
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 07_risk_and_forecasting.sql
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 08_cryptographic_ledger.sql
           psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 09_performance_tuning.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 10_rbac_security.sql
+          psql -h localhost -U postgres -d inventory_db -v ON_ERROR_STOP=1 -f 11_alert_dispatcher.sql
 
-      - name: Run full automated unittest suite (v3 + v4)
+      - name: Run full automated unittest suite (v3 + v4 + v4.1)
         env:
           PGHOST: localhost
           PGPORT: 5432
@@ -126,7 +134,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
 
-      - name: Verify Statistical Forensics, Benchmark & Excel Export
+      - name: Verify Statistical Forensics, Benchmark, Dossier & Excel Export
         env:
           PGHOST: localhost
           PGPORT: 5432
@@ -135,8 +143,11 @@ jobs:
           PGPASSWORD: postgres
         run: |
           python analytics/forensic_math.py
+          python analytics/memo_generator.py
+          python analytics/alert_dispatcher.py
           python scripts/benchmark_queries.py
           python 06_export_excel.py
           test -f reports/forensic_math_summary.json
+          test -f reports/Executive_Audit_Investigation_Memo.html
           test -f reports/benchmark_results.json
           test -f reports/Executive_Audit_Report.xlsx

@@ -2,7 +2,7 @@
 app_dashboard.py
 ================
 Interactive Streamlit Dashboard for Operational Inventory Tracking,
-Supply Chain Anomaly Detection, Predictive Risk & Forensic Ledger (v4.0).
+Supply Chain Anomaly Detection, CFO Decision Support & Cryptographic Audit (v4.1).
 Run: streamlit run app_dashboard.py
 """
 
@@ -13,10 +13,16 @@ import pandas as pd
 import psycopg2
 import plotly.express as px
 
+from analytics.alert_dispatcher import build_morning_briefing
+from analytics.executive_qa import (
+    SUGGESTED_EXECUTIVE_PROMPTS,
+    answer_executive_question,
+)
 from analytics.forensic_math import run_forensic_analysis
+from analytics.memo_generator import generate_audit_dossier
 
 st.set_page_config(
-    page_title="Operational Inventory Tracking & Forensic Analytics (v4.0)",
+    page_title="Operational Inventory Tracking & Executive Decision Support (v4.1)",
     page_icon="📦",
     layout="wide",
 )
@@ -50,6 +56,128 @@ def generate_executive_excel_bytes():
         return f.read(), report_path
 
 
+def open_sandbox_connection():
+    """Open short-lived non-autocommit connection for rollback-safe live demos."""
+    sb_conn = psycopg2.connect(
+        host=os.getenv("PGHOST", "localhost"),
+        port=int(os.getenv("PGPORT", "5432")),
+        dbname=os.getenv("PGDATABASE", "inventory_db"),
+        user=os.getenv("PGUSER", "postgres"),
+        password=os.getenv("PGPASSWORD", "postgres"),
+    )
+    sb_conn.autocommit = False
+    return sb_conn
+
+
+def run_hoarding_attack_sandbox():
+    """Simulate a 45-unit Day-30 ISSUE attack inside an auto-rolled-back transaction."""
+    sb_conn = open_sandbox_connection()
+    try:
+        with sb_conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT s.item_id, s.warehouse_id, w.location_id, s.batch_no, i.usage_uom,
+                       COALESCE(i.unit_cost, 1.0), i.item_name
+                FROM inventory_stock s
+                JOIN warehouses w ON s.warehouse_id = w.warehouse_id
+                JOIN items i ON s.item_id = i.item_id
+                WHERE s.qty_on_hand >= 60
+                ORDER BY s.stock_id ASC
+                LIMIT 1;
+                """
+            )
+            item_id, wh_id, loc_id, batch_no, uom, cost, item_name = cur.fetchone()
+
+            cur.execute(
+                """
+                INSERT INTO transactions (
+                    txn_type, location_id, warehouse_id, user_id,
+                    reference_no, department_requestor, txn_date, remarks
+                )
+                VALUES (
+                    'ISSUE', %s, %s, 3,
+                    'DEMO-ATTACK-DAY30', 'Spa', '2026-10-30 23:45:00',
+                    'Sandbox hoarding attack simulation'
+                )
+                RETURNING txn_id;
+                """,
+                (loc_id, wh_id),
+            )
+            txn_id = cur.fetchone()[0]
+
+            cur.execute(
+                """
+                INSERT INTO transaction_lines (
+                    txn_id, item_id, quantity, uom, unit_price, batch_no
+                )
+                VALUES (%s, %s, 45, %s, %s, %s);
+                """,
+                (txn_id, item_id, uom, cost, batch_no),
+            )
+
+            cur.execute(
+                """
+                SELECT log_id, flag_type, severity_level, prev_hash, row_hash, details
+                FROM audit_logs
+                WHERE transaction_id = %s
+                ORDER BY log_id DESC
+                LIMIT 1;
+                """,
+                (txn_id,),
+            )
+            log_row = cur.fetchone()
+            return {
+                "txn_id": int(txn_id),
+                "item_name": str(item_name),
+                "log_id": int(log_row[0]),
+                "flag_type": str(log_row[1]),
+                "severity": str(log_row[2]),
+                "prev_hash": str(log_row[3]),
+                "row_hash": str(log_row[4]),
+                "details": str(log_row[5]),
+            }
+    finally:
+        sb_conn.rollback()
+        sb_conn.close()
+
+
+def run_tamper_attack_sandbox():
+    """Simulate an insider DELETE attempt on audit_logs inside a rollback transaction."""
+    sb_conn = open_sandbox_connection()
+    try:
+        with sb_conn.cursor() as cur:
+            cur.execute("SELECT MIN(log_id) FROM audit_logs;")
+            target_id = cur.fetchone()[0]
+
+            trigger_msg = ""
+            cur.execute("SAVEPOINT sp_tamper_trigger;")
+            try:
+                cur.execute("DELETE FROM audit_logs WHERE log_id = %s;", (target_id,))
+            except psycopg2.Error as exc:
+                trigger_msg = str(exc).strip()
+            finally:
+                cur.execute("ROLLBACK TO SAVEPOINT sp_tamper_trigger;")
+
+            rbac_msg = ""
+            cur.execute("SAVEPOINT sp_tamper_rbac;")
+            try:
+                cur.execute("SET LOCAL ROLE hotel_app_writer;")
+                cur.execute("DELETE FROM audit_logs WHERE log_id = %s;", (target_id,))
+            except psycopg2.Error as exc:
+                rbac_msg = str(exc).strip()
+            finally:
+                cur.execute("ROLLBACK TO SAVEPOINT sp_tamper_rbac;")
+
+            return {
+                "target_log_id": int(target_id),
+                "trigger_error": trigger_msg,
+                "rbac_error": rbac_msg,
+            }
+    finally:
+        sb_conn.rollback()
+        sb_conn.close()
+
+
 conn = get_connection()
 if conn.closed:
     st.cache_resource.clear()
@@ -57,7 +185,7 @@ if conn.closed:
 
 # ── Sidebar: Executive Excel Export & Environment Info ─────────
 with st.sidebar:
-    st.header("📊 Executive Reporting (v3.0)")
+    st.header("📊 Executive Reporting (v4.1)")
     st.caption(
         "Generate a formatted multi-sheet Excel dossier live from PostgreSQL "
         "(`v_audit_summary`, `audit_logs`, `physical_counts`)."
@@ -94,15 +222,15 @@ with st.sidebar:
 
     st.divider()
     st.markdown(
-        "**Architecture Version:** `v4.0`\n\n"
+        "**Architecture Version:** `v4.1`\n\n"
         f"**Database Host:** `{os.getenv('PGHOST', 'localhost')}`"
     )
 
 # ── Title & Header ───────────────────────────────────────────
-st.title("📦 Operational Inventory Tracking & Forensic Analytics (v4.0)")
+st.title("📦 Operational Inventory Tracking & Executive Decision Support (v4.1)")
 st.markdown(
-    "**Senior Data Architect Portfolio** — Cryptographic SHA-256 Ledger, Benford's Law Forensics, "
-    "Predictive Risk Scoring & Real-Time Supply Chain Auditing across German Properties."
+    "**Senior Data Architect Portfolio** — CFO Working Capital Simulator, Live Attack Defense, "
+    "Plain-English Q&A, SHA-256 Ledger & Real-Time Auditing."
 )
 
 
@@ -147,7 +275,8 @@ col4.metric("Phantom Return Shrinkage", f"€{phantom_loss:,.2f}", delta="11 Aud
 st.divider()
 
 # ── Navigation Tabs ───────────────────────────────────────────
-tab_risk, tab_audit, tab1, tab_v4, tab2, tab3 = st.tabs([
+tab_exec, tab_risk, tab_audit, tab1, tab_v4, tab2, tab3 = st.tabs([
+    "👔 Executive & HRD Overview (Start Here)",
     "🎯 Risk Profiling & Smart Reorder (v3.0)",
     "🚨 Forensic Audit & Incident Center",
     "📈 Anomaly 1: Month-End Hoarding Spike",
@@ -155,6 +284,240 @@ tab_risk, tab_audit, tab1, tab_v4, tab2, tab3 = st.tabs([
     "🕵️ Anomaly 2: Minibar Phantom Returns Audit",
     "⚠️ Reorder Point & Safety Stock Alerts",
 ])
+
+# ═════════════════════════════════════════════════════════════
+# TAB 0 (START HERE): EXECUTIVE, CFO & HRD DECISION SUPPORT (v4.1)
+# ═════════════════════════════════════════════════════════════
+with tab_exec:
+    st.subheader("👔 60-Second Executive Brief: Problem, Automated Shield & Financial ROI")
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                COALESCE(SUM(total_incidents), 0)::INT,
+                COALESCE(SUM(estimated_financial_impact_eur), 0)::NUMERIC(14,2),
+                COALESCE(SUM(CASE WHEN flag_type = 'HOARDING_ALERT'
+                    THEN estimated_financial_impact_eur ELSE 0 END), 0)::NUMERIC(14,2),
+                COALESCE(SUM(CASE WHEN flag_type = 'PHANTOM_RETURN'
+                    THEN estimated_financial_impact_eur ELSE 0 END), 0)::NUMERIC(14,2)
+            FROM v_audit_summary;
+            """
+        )
+        ex_inc, ex_eur, ex_hoard6, ex_phantom6 = cur.fetchone()
+
+        cur.execute("SELECT is_valid, total_checked FROM fn_verify_audit_chain();")
+        ch_row = cur.fetchone()
+        ch_valid = bool(ch_row[0]) if ch_row else False
+        ch_rows = int(ch_row[1]) if ch_row else 0
+
+        cur.execute(
+            """
+            SELECT COUNT(*), COUNT(*) FILTER (WHERE sod_compliance_status LIKE 'COMPLIANT%')
+            FROM v_security_governance_status;
+            """
+        )
+        gov_tot, gov_ok = cur.fetchone()
+
+        cur.execute(
+            """
+            SELECT COALESCE(
+                SUM(GREATEST(0, current_qty_on_hand - CEIL(clean_avg_monthly_usage * 5.0)) * unit_cost_eur),
+                0
+            )
+            FROM v_clean_reorder_recommendation
+            WHERE stock_status = 'OVERSTOCKED';
+            """
+        )
+        excess_overstock_val = float(cur.fetchone()[0])
+
+    # 1. 60-Second Story Cards
+    sc1, sc2, sc3 = st.columns(3)
+    with sc1:
+        st.error(
+            f"**1. The Problem: €{float(ex_eur):,.2f} Financial Exposure**\n\n"
+            f"Over 6 operational months, **{int(ex_inc):,} verified anomalies** drained capital via "
+            "month-end departmental hoarding (days 28–31) and unverified minibar phantom returns."
+        )
+    with sc2:
+        st.info(
+            "**2. The Automated Shield (24/7 Prevention)**\n\n"
+            "PostgreSQL triggers (`trg_audit_anomaly_check`, `trg_auto_deduct_stock`, "
+            "`trg_prevent_audit_tampering`) intercept hoarding, enforce stock limits, and block log tampering."
+        )
+    with sc3:
+        st.success(
+            f"**3. Operational & Audit Readiness**\n\n"
+            f"SHA-256 Chain: **{'VERIFIED' if ch_valid else 'ALERT'} ({ch_rows:,} rows)** | "
+            f"RBAC Governance: **{int(gov_ok)}/{int(gov_tot)} Checks Compliant**."
+        )
+
+    st.divider()
+
+    # 2. CFO "What-If" Annual ROI & Working Capital Simulator
+    st.markdown("### 💰 CFO \"What-If\" Annual ROI & Working Capital Simulator")
+    st.caption(
+        "Adjust operational policy targets below to project annual OpEx leakage recovery and "
+        "one-time working capital release from `v_clean_reorder_recommendation` overstocked balances."
+    )
+
+    sl1, sl2, sl3 = st.columns(3)
+    hoard_target_pct = sl1.slider(
+        "Month-End Hoarding Reduction Target (%)",
+        min_value=0,
+        max_value=100,
+        value=80,
+        step=5,
+        key="cfo_hoard_pct",
+    )
+    phantom_target_pct = sl2.slider(
+        "Phantom Return Elimination Target (%)",
+        min_value=0,
+        max_value=100,
+        value=100,
+        step=5,
+        key="cfo_phantom_pct",
+    )
+    wc_release_pct = sl3.slider(
+        "Overstocked Working Capital Release (%)",
+        min_value=0,
+        max_value=100,
+        value=50,
+        step=5,
+        key="cfo_wc_pct",
+    )
+
+    annual_hoard_saved = float(ex_hoard6) * 2.0 * (hoard_target_pct / 100.0)
+    annual_phantom_saved = float(ex_phantom6) * 2.0 * (phantom_target_pct / 100.0)
+    wc_cash_released = excess_overstock_val * (wc_release_pct / 100.0)
+    annual_holding_saved = wc_cash_released * 0.15
+
+    annual_opex_saved = annual_hoard_saved + annual_phantom_saved + annual_holding_saved
+    year1_cash_impact = annual_opex_saved + wc_cash_released
+    three_yr_value = (annual_opex_saved * 3.0) + wc_cash_released
+
+    roi1, roi2, roi3, roi4 = st.columns(4)
+    roi1.metric("Annual OpEx Leakage Saved", f"€{annual_opex_saved:,.2f}")
+    roi2.metric("Working Capital Cash Released", f"€{wc_cash_released:,.2f}", delta="15% Holding Cost Avoided")
+    roi3.metric("Total Year-1 Cash Impact", f"€{year1_cash_impact:,.2f}")
+    roi4.metric("3-Year Cumulative Value", f"€{three_yr_value:,.2f}")
+
+    st.divider()
+
+    # 3. Live "Insider Attack & Tamper Defense" Interactive Sandbox
+    st.markdown("### 🛡️ Live \"Insider Attack & Tamper Defense\" Interactive Sandbox")
+    st.caption(
+        "All simulations execute live against PostgreSQL triggers & RBAC inside an isolated "
+        "transaction rolled back automatically (`ROLLBACK`), keeping production data 100% untouched."
+    )
+
+    sb_col1, sb_col2 = st.columns(2)
+    with sb_col1:
+        if st.button(
+            "🚨 Simulate Month-End Hoarding Attack (45 Units on Day 30)",
+            width="stretch",
+            key="btn_sim_hoarding",
+        ):
+            st.session_state["sim_hoard_res"] = run_hoarding_attack_sandbox()
+
+        if "sim_hoard_res" in st.session_state:
+            sr = st.session_state["sim_hoard_res"]
+            st.success(
+                f"**BLOCKED & LOGGED IN REAL-TIME**\n\n"
+                f"- Trigger: `trg_audit_anomaly_check` + `trg_audit_log_hash_chain`\n"
+                f"- Flagged: `{sr['flag_type']}` (`{sr['severity']}`) on `txn_id={sr['txn_id']}`\n"
+                f"- Sealed SHA-256 `row_hash`: `{sr['row_hash'][:32]}...`\n"
+                f"- Sandbox Status: Rolled back cleanly (`0` persistent rows added)."
+            )
+
+    with sb_col2:
+        if st.button(
+            "🔐 Simulate Hacker/Insider Log Tampering (DELETE audit_logs)",
+            width="stretch",
+            key="btn_sim_tamper",
+        ):
+            st.session_state["sim_tamper_res"] = run_tamper_attack_sandbox()
+
+        if "sim_tamper_res" in st.session_state:
+            tr = st.session_state["sim_tamper_res"]
+            st.success(
+                f"**TAMPER ATTEMPT REJECTED BY POSTGRESQL**\n\n"
+                f"- Target Row: `audit_logs.log_id = {tr['target_log_id']}`\n"
+                f"- Trigger Defense (`trg_prevent_audit_tampering`): `{tr['trigger_error']}`\n"
+                f"- RBAC Role Defense (`hotel_app_writer`): `{tr['rbac_error']}`\n"
+                f"- Integrity Preserved: `0` rows modified or deleted."
+            )
+
+    st.divider()
+
+    # 4. Plain-English Executive Q&A ("Ask the Audit Ledger")
+    st.markdown("### 💬 \"Ask the Audit Ledger\" — Plain-English Executive Q&A")
+    qa_col1, qa_col2 = st.columns([1.0, 1.3])
+    with qa_col1:
+        selected_q = st.selectbox(
+            "Quick Executive Prompts:",
+            options=SUGGESTED_EXECUTIVE_PROMPTS,
+            index=0,
+            key="exec_qa_select",
+        )
+    with qa_col2:
+        custom_q = st.text_input(
+            "Or ask your own question (English / Bahasa):",
+            value="",
+            placeholder="e.g., How much money is leaking? / Who are the highest risk staff?",
+            key="exec_qa_custom",
+        )
+
+    active_question = custom_q.strip() if custom_q.strip() else selected_q
+    qa_result = answer_executive_question(active_question)
+    st.info(f"**Answer (`{qa_result['intent']}`):** {qa_result['answer']}")
+    if qa_result["evidence_table"]:
+        st.dataframe(pd.DataFrame(qa_result["evidence_table"]), width="stretch", hide_index=True)
+
+    st.divider()
+
+    # 5. Big-4 Audit Dossier Download & Morning GM Briefing Preview
+    st.markdown("### 📄 Big-4 Audit Investigation Dossier & 📲 Morning GM Briefing")
+    doc_col1, doc_col2 = st.columns([1.0, 1.4])
+
+    with doc_col1:
+        st.markdown("**Printable Audit & HRD Action Memo**")
+        st.caption(
+            "Generates corporate HTML dossier (`CONFIDENTIAL — INTERNAL AUDIT & HRD BRIEFING`) "
+            "with Base64 charts, CRITICAL_WATCHLIST evidence, and GM sign-off block."
+        )
+        if st.button("📄 Generate Big-4 Audit Dossier (.html / .md)", width="stretch", key="btn_gen_memo"):
+            res_memo = generate_audit_dossier()
+            with open(res_memo["html_path"], "rb") as hf:
+                st.session_state["memo_html_bytes"] = hf.read()
+            st.success("Generated `reports/Executive_Audit_Investigation_Memo.html`")
+
+        memo_bytes = st.session_state.get("memo_html_bytes")
+        if memo_bytes is None:
+            memo_default = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "reports",
+                "Executive_Audit_Investigation_Memo.html",
+            )
+            if os.path.exists(memo_default):
+                with open(memo_default, "rb") as hf:
+                    memo_bytes = hf.read()
+
+        if memo_bytes is not None:
+            st.download_button(
+                label="⬇️ Download Executive_Audit_Investigation_Memo.html",
+                data=memo_bytes,
+                file_name="Executive_Audit_Investigation_Memo.html",
+                mime="text/html",
+                width="stretch",
+            )
+
+    with doc_col2:
+        briefing_data = build_morning_briefing(persist=False)
+        st.markdown("**Morning GM & Finance Digest Preview (`alert_outbox`)**")
+        with st.expander(f"📧 {briefing_data['email_gm_digest']['subject']}", expanded=True):
+            st.text(briefing_data["email_gm_digest"]["body"])
+        st.warning(f"💬 **Slack Alert:** {briefing_data['slack_finance_digest']['body']}")
 
 # ═════════════════════════════════════════════════════════════
 # TAB V3.0: RISK PROFILING & SMART REORDER

@@ -10,13 +10,15 @@ Run locally:
 
 import os
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 import psycopg2
 from fastapi import Depends, FastAPI, HTTPException, Query, Security, status
 from fastapi.security.api_key import APIKeyHeader
 from pydantic import BaseModel
 
+from analytics.alert_dispatcher import build_morning_briefing
+from analytics.executive_qa import answer_executive_question
 from analytics.forensic_math import run_forensic_analysis
 
 API_KEY_NAME = "X-API-Key"
@@ -114,16 +116,56 @@ class BenfordForensicsResponse(BaseModel):
     quantity_analysis: BenfordDistributionModel
 
 
+class MorningBriefingResponse(BaseModel):
+    generated_at: str
+    ledger_status: Dict[str, Any]
+    metrics: Dict[str, Any]
+    urgent_reorders: List[Dict[str, Any]]
+    critical_watchlist: List[Dict[str, Any]]
+    email_gm_digest: Dict[str, str]
+    slack_finance_digest: Dict[str, str]
+    persisted_alert_ids: List[int]
+    recent_outbox: List[Dict[str, Any]]
+
+
+class ExecutiveQAResponse(BaseModel):
+    question: str
+    intent: str
+    answer: str
+    evidence_table: List[Dict[str, Any]]
+
+
+class RBACRuleStatus(BaseModel):
+    role_name: str
+    object_name: str
+    object_type: str
+    can_select: bool
+    can_insert: bool
+    can_update: bool
+    can_delete: bool
+    can_truncate: bool
+    active_trigger_count: int
+    active_protection_triggers: str
+    sod_compliance_status: str
+
+
+class RBACGovernanceResponse(BaseModel):
+    total_checks: int
+    compliant_checks: int
+    overall_compliant: bool
+    records: List[RBACRuleStatus]
+
+
 # ─────────────────────────────────────────────────────────────
 #  FastAPI Application
 # ─────────────────────────────────────────────────────────────
 app = FastAPI(
     title="Hotel Inventory Audit & Forensic Analytics API",
     description=(
-        "Enterprise v4.0 REST API exposing cryptographic audit-chain verification, "
-        "predictive staff risk scoring, and Benford's Law forensic analytics."
+        "Enterprise v4.1 REST API exposing cryptographic audit-chain verification, "
+        "predictive staff risk scoring, Benford forensics, GM briefings, Q&A, and RBAC governance."
     ),
-    version="4.0.0",
+    version="4.1.0",
 )
 
 
@@ -138,7 +180,7 @@ def health_check():
         conn.close()
         return HealthResponse(
             status="healthy",
-            version="4.0.0",
+            version="4.1.0",
             database="connected",
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
@@ -274,3 +316,94 @@ def get_benford_forensics(_api_key: str = Depends(verify_api_key)):
             **summary["benford_analysis_quantities"]
         ),
     )
+
+
+@app.get(
+    "/api/v1/alerts/morning-briefing",
+    response_model=MorningBriefingResponse,
+    tags=["Executive Briefing"],
+)
+def get_morning_briefing(
+    persist: bool = Query(
+        default=False,
+        description="Set true to also queue generated GM/Slack digest into alert_outbox.",
+    ),
+    _api_key: str = Depends(verify_api_key),
+):
+    """Return live Daily Morning GM & Finance Controller Briefing."""
+    payload = build_morning_briefing(persist=persist)
+    return MorningBriefingResponse(**payload)
+
+
+@app.get(
+    "/api/v1/executive/ask",
+    response_model=ExecutiveQAResponse,
+    tags=["Executive Q&A"],
+)
+def ask_executive_assistant(
+    q: str = Query(
+        ...,
+        min_length=2,
+        description="Plain-English question for the audit ledger (e.g. 'How much money is leaking?')",
+    ),
+    _api_key: str = Depends(verify_api_key),
+):
+    """Translate a plain-English executive question into live SQL results."""
+    result = answer_executive_question(q)
+    return ExecutiveQAResponse(**result)
+
+
+@app.get(
+    "/api/v1/governance/rbac",
+    response_model=RBACGovernanceResponse,
+    tags=["Security & Governance"],
+)
+def get_rbac_governance_status(_api_key: str = Depends(verify_api_key)):
+    """Return PostgreSQL Segregation of Duties compliance matrix from v_security_governance_status."""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    role_name,
+                    object_name,
+                    object_type,
+                    can_select,
+                    can_insert,
+                    can_update,
+                    can_delete,
+                    can_truncate,
+                    active_trigger_count,
+                    active_protection_triggers,
+                    sod_compliance_status
+                FROM v_security_governance_status;
+                """
+            )
+            rows = cur.fetchall()
+
+        records = [
+            RBACRuleStatus(
+                role_name=str(r[0]),
+                object_name=str(r[1]),
+                object_type=str(r[2]),
+                can_select=bool(r[3]),
+                can_insert=bool(r[4]),
+                can_update=bool(r[5]),
+                can_delete=bool(r[6]),
+                can_truncate=bool(r[7]),
+                active_trigger_count=int(r[8]),
+                active_protection_triggers=str(r[9]),
+                sod_compliance_status=str(r[10]),
+            )
+            for r in rows
+        ]
+        compliant = sum(1 for rec in records if rec.sod_compliance_status.startswith("COMPLIANT"))
+        return RBACGovernanceResponse(
+            total_checks=len(records),
+            compliant_checks=compliant,
+            overall_compliant=(len(records) > 0 and compliant == len(records)),
+            records=records,
+        )
+    finally:
+        conn.close()

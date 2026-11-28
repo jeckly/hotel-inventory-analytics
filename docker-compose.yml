@@ -20,6 +20,8 @@ services:
       - ./07_risk_and_forecasting.sql:/docker-entrypoint-initdb.d/06_risk_and_forecasting.sql:ro
       - ./08_cryptographic_ledger.sql:/docker-entrypoint-initdb.d/07_cryptographic_ledger.sql:ro
       - ./09_performance_tuning.sql:/docker-entrypoint-initdb.d/08_performance_tuning.sql:ro
+      - ./10_rbac_security.sql:/docker-entrypoint-initdb.d/09_rbac_security.sql:ro
+      - ./11_alert_dispatcher.sql:/docker-entrypoint-initdb.d/10_alert_dispatcher.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-postgres} -d ${PGDATABASE:-inventory_db}"]
       interval: 5s
