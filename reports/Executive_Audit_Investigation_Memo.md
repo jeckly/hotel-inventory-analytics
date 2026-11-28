@@ -1,7 +1,7 @@
 # CONFIDENTIAL — INTERNAL AUDIT & HRD BRIEFING
 ## Executive Forensic Audit & Working Capital Action Dossier
 
-**Report Date:** 2026-11-28 04:17 UTC  
+**Report Date:** 2026-11-28 04:57 UTC  
 **Scope:** Multi-Facility Operations (Berlin, München, Frankfurt, Hamburg)  
 **Cryptographic Ledger Seal:** VERIFIED (1,036 SHA-256 hash-chained records)
 
@@ -11,7 +11,7 @@
 
 - **Total Verified Financial Exposure:** **€72,067.03** (1,036 anomaly incidents | 61,428 units)
 - **Urgent Replenishment Alerts (`REORDER_NOW`):** **3 SKUs** below Clean ROP
-- **Overstocked Working Capital Opportunity:** **29 SKUs** holding **€24,544.10** in excess inventory above 5-month organic demand
+- **Overstocked Working Capital Opportunity:** **30 SKUs** holding **€28,804.35** in excess inventory above 5-month organic demand
 
 | Anomaly Category | Severity | Incidents | Discrepancy Units | Exposure (€ EUR) |
 |---|:---:|---:|---:|---:|
