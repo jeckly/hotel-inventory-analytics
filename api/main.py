@@ -3,7 +3,7 @@ api/main.py
 ===========
 Production FastAPI Microservice for Hotel Inventory Audit, Cryptographic Ledger
 Verification, Predictive Staff Risk Profiling, Benford Forensics, Procurement
-Anomalies & Case Recovery Workflows (v4.2).
+Anomalies, Case Recovery & USALI Accounting Period Close / GL Workflows (v4.3).
 
 Run locally:
   uvicorn api.main:app --reload --port 8000
@@ -21,6 +21,7 @@ from pydantic import BaseModel
 from analytics.alert_dispatcher import build_morning_briefing
 from analytics.executive_qa import answer_executive_question
 from analytics.forensic_math import run_forensic_analysis
+from analytics.gl_exporter import DEFAULT_BATCH_REF
 
 API_KEY_NAME = "X-API-Key"
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
@@ -218,17 +219,77 @@ class CaseResolveResponse(BaseModel):
     updated_at: str
 
 
+class PropertyBenchmarkRecord(BaseModel):
+    property_location: str
+    total_issued_eur: float
+    outbound_leakage_eur: float
+    inbound_overpayment_eur: float
+    total_leakage_eur: float
+    leakage_rate_pct: float
+    critical_staff_count: int
+    recovered_eur: float
+    governance_grade: str
+
+
+class PropertyBenchmarkResponse(BaseModel):
+    property_count: int
+    total_leakage_eur: float
+    total_recovered_eur: float
+    records: List[PropertyBenchmarkRecord]
+
+
+class GLJournalEntryRecord(BaseModel):
+    journal_id: int
+    batch_ref: str
+    posting_date: str
+    period_code: str
+    property_location: str
+    account_code: str
+    account_name: str
+    debit_eur: float
+    credit_eur: float
+    source_reference: Optional[str]
+    narration: Optional[str]
+
+
+class GLJournalListResponse(BaseModel):
+    batch_ref: str
+    line_count: int
+    total_debit_eur: float
+    total_credit_eur: float
+    is_balanced: bool
+    entries: List[GLJournalEntryRecord]
+
+
+class AccountingPeriodRecord(BaseModel):
+    period_id: int
+    period_code: str
+    period_start: str
+    period_end: str
+    period_status: str
+    closed_by: Optional[str]
+    closed_at: Optional[str]
+
+
+class AccountingPeriodsResponse(BaseModel):
+    closed_count: int
+    open_count: int
+    total_count: int
+    periods: List[AccountingPeriodRecord]
+
+
 # ─────────────────────────────────────────────────────────────
 #  FastAPI Application
 # ─────────────────────────────────────────────────────────────
 app = FastAPI(
     title="Hotel Inventory Audit & Forensic Analytics API",
     description=(
-        "Enterprise v4.2 REST API exposing cryptographic audit-chain verification, "
+        "Enterprise v4.3 REST API exposing cryptographic audit-chain verification, "
         "predictive staff risk scoring, Benford forensics, GM briefings, Q&A, "
-        "RBAC governance, procurement anomalies, and case recovery state management."
+        "RBAC governance, procurement anomalies, case recovery, USALI GL journals, "
+        "fiscal period close locks, and multi-property benchmarks."
     ),
-    version="4.2.0",
+    version="4.3.0",
 )
 
 
@@ -243,7 +304,7 @@ def health_check():
         conn.close()
         return HealthResponse(
             status="healthy",
-            version="4.2.0",
+            version="4.3.0",
             database="connected",
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
@@ -710,5 +771,174 @@ def resolve_audit_case(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to upsert case resolution: {exc}",
         ) from exc
+    finally:
+        conn.close()
+
+
+@app.get(
+    "/api/v1/accounting/property-benchmark",
+    response_model=PropertyBenchmarkResponse,
+    tags=["USALI Accounting & Benchmark"],
+)
+def get_property_benchmark(_api_key: str = Depends(verify_api_key)):
+    """Return multi-property leakage & governance scorecard from v_property_benchmark_scorecard."""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    property_location,
+                    total_issued_eur,
+                    outbound_leakage_eur,
+                    inbound_overpayment_eur,
+                    total_leakage_eur,
+                    leakage_rate_pct,
+                    critical_staff_count,
+                    recovered_eur,
+                    governance_grade
+                FROM v_property_benchmark_scorecard;
+                """
+            )
+            rows = cur.fetchall()
+
+        records = [
+            PropertyBenchmarkRecord(
+                property_location=str(r[0]),
+                total_issued_eur=float(r[1] or 0.0),
+                outbound_leakage_eur=float(r[2] or 0.0),
+                inbound_overpayment_eur=float(r[3] or 0.0),
+                total_leakage_eur=float(r[4] or 0.0),
+                leakage_rate_pct=float(r[5] or 0.0),
+                critical_staff_count=int(r[6] or 0),
+                recovered_eur=float(r[7] or 0.0),
+                governance_grade=str(r[8]),
+            )
+            for r in rows
+        ]
+        return PropertyBenchmarkResponse(
+            property_count=len(records),
+            total_leakage_eur=round(sum(rec.total_leakage_eur for rec in records), 2),
+            total_recovered_eur=round(sum(rec.recovered_eur for rec in records), 2),
+            records=records,
+        )
+    finally:
+        conn.close()
+
+
+@app.get(
+    "/api/v1/accounting/gl-journals",
+    response_model=GLJournalListResponse,
+    tags=["USALI Accounting & Benchmark"],
+)
+def get_gl_journals(
+    batch_ref: str = Query(
+        default=DEFAULT_BATCH_REF,
+        description="GL batch reference to inspect (default GL-AUDIT-2026-11).",
+    ),
+    _api_key: str = Depends(verify_api_key),
+):
+    """Return USALI double-entry GL journal lines with live Trial Balance verification."""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    journal_id,
+                    batch_ref,
+                    posting_date::TEXT,
+                    period_code,
+                    property_location,
+                    account_code,
+                    account_name,
+                    debit_eur,
+                    credit_eur,
+                    source_reference,
+                    narration
+                FROM gl_journal_entries
+                WHERE batch_ref = %s
+                ORDER BY journal_id ASC;
+                """,
+                (batch_ref,),
+            )
+            rows = cur.fetchall()
+
+        entries = [
+            GLJournalEntryRecord(
+                journal_id=int(r[0]),
+                batch_ref=str(r[1]),
+                posting_date=str(r[2]),
+                period_code=str(r[3]),
+                property_location=str(r[4]),
+                account_code=str(r[5]),
+                account_name=str(r[6]),
+                debit_eur=float(r[7] or 0.0),
+                credit_eur=float(r[8] or 0.0),
+                source_reference=str(r[9]) if r[9] is not None else None,
+                narration=str(r[10]) if r[10] is not None else None,
+            )
+            for r in rows
+        ]
+        tot_d = round(sum(e.debit_eur for e in entries), 2)
+        tot_c = round(sum(e.credit_eur for e in entries), 2)
+        return GLJournalListResponse(
+            batch_ref=batch_ref,
+            line_count=len(entries),
+            total_debit_eur=tot_d,
+            total_credit_eur=tot_c,
+            is_balanced=(len(entries) > 0 and abs(tot_d - tot_c) < 0.01),
+            entries=entries,
+        )
+    finally:
+        conn.close()
+
+
+@app.get(
+    "/api/v1/accounting/periods",
+    response_model=AccountingPeriodsResponse,
+    tags=["USALI Accounting & Benchmark"],
+)
+def get_accounting_periods(_api_key: str = Depends(verify_api_key)):
+    """Return fiscal period lock status from accounting_periods."""
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    period_id,
+                    period_code,
+                    period_start::TEXT,
+                    period_end::TEXT,
+                    period_status,
+                    closed_by,
+                    closed_at
+                FROM accounting_periods
+                ORDER BY period_code ASC;
+                """
+            )
+            rows = cur.fetchall()
+
+        periods = [
+            AccountingPeriodRecord(
+                period_id=int(r[0]),
+                period_code=str(r[1]),
+                period_start=str(r[2]),
+                period_end=str(r[3]),
+                period_status=str(r[4]),
+                closed_by=str(r[5]) if r[5] is not None else None,
+                closed_at=r[6].isoformat() if r[6] is not None else None,
+            )
+            for r in rows
+        ]
+        closed_cnt = sum(1 for p in periods if p.period_status == "CLOSED")
+        open_cnt = sum(1 for p in periods if p.period_status == "OPEN")
+        return AccountingPeriodsResponse(
+            closed_count=closed_cnt,
+            open_count=open_cnt,
+            total_count=len(periods),
+            periods=periods,
+        )
     finally:
         conn.close()

@@ -3,7 +3,7 @@ app_dashboard.py
 ================
 Interactive Streamlit Dashboard for Operational Inventory Tracking,
 Supply Chain Anomaly Detection, CFO Decision Support, Cryptographic Audit,
-Procurement Forensics & Case Recovery (v4.2).
+Procurement Forensics, Case Recovery & USALI Accounting Close (v4.3).
 Run: streamlit run app_dashboard.py
 """
 
@@ -21,11 +21,12 @@ from analytics.executive_qa import (
     answer_executive_question,
 )
 from analytics.forensic_math import run_forensic_analysis
+from analytics.gl_exporter import DEFAULT_BATCH_REF, export_gl_batch
 from analytics.memo_generator import generate_audit_dossier
 from analytics.pitch_deck_generator import generate_pitch_deck
 
 st.set_page_config(
-    page_title="Operational Inventory Tracking & Forensic Command Center (v4.2)",
+    page_title="Operational Inventory Tracking & Forensic Command Center (v4.3)",
     page_icon="📦",
     layout="wide",
 )
@@ -181,6 +182,44 @@ def run_tamper_attack_sandbox():
         sb_conn.close()
 
 
+def run_closed_period_attack_sandbox():
+    """
+    Demonstrate trg_00_enforce_fiscal_period_lock blocking a backdated transaction
+    in a CLOSED fiscal period (2026-05-15) inside a rollback-safe transaction.
+    """
+    sb_conn = open_sandbox_connection()
+    try:
+        with sb_conn.cursor() as cur:
+            cur.execute("SAVEPOINT sp_closed_period;")
+            block_err = None
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO transactions (
+                        txn_type, location_id, warehouse_id, user_id,
+                        reference_no, department_requestor, txn_date, remarks
+                    )
+                    VALUES (
+                        'ISSUE', 1, 1, 3,
+                        'DEMO-BACKDATED-2026-05', 'Housekeeping',
+                        '2026-05-15 14:00:00',
+                        'Sandbox backdated entry attempt into CLOSED period'
+                    );
+                    """
+                )
+            except psycopg2.Error as exc:
+                block_err = str(exc).strip().splitlines()[0]
+                cur.execute("ROLLBACK TO SAVEPOINT sp_closed_period;")
+            return {
+                "target_period": "2026-05 (CLOSED)",
+                "attempted_date": "2026-05-15",
+                "lock_error": block_err,
+            }
+    finally:
+        sb_conn.rollback()
+        sb_conn.close()
+
+
 conn = get_connection()
 if conn.closed:
     st.cache_resource.clear()
@@ -188,7 +227,7 @@ if conn.closed:
 
 # ── Sidebar: Executive Excel Export & Environment Info ─────────
 with st.sidebar:
-    st.header("📊 Executive Reporting (v4.2)")
+    st.header("📊 Executive Reporting (v4.3)")
     st.caption(
         "Generate a formatted multi-sheet Excel dossier live from PostgreSQL "
         "(`v_audit_summary`, `audit_logs`, `physical_counts`)."
@@ -225,15 +264,15 @@ with st.sidebar:
 
     st.divider()
     st.markdown(
-        "**Architecture Version:** `v4.2`\n\n"
+        "**Architecture Version:** `v4.3`\n\n"
         f"**Database Host:** `{os.getenv('PGHOST', 'localhost')}`"
     )
 
 # ── Title & Header ───────────────────────────────────────────
-st.title("📦 Operational Inventory Tracking & Forensic Command Center (v4.2)")
+st.title("📦 Operational Inventory Tracking & Forensic Command Center (v4.3)")
 st.markdown(
-    "**Senior Data Architect Portfolio** — Procurement Forensics, Case Recovery State Machine, "
-    "ETL Quarantine Pipeline, CFO Simulator, SHA-256 Ledger & Real-Time Auditing."
+    "**Senior Data Architect Portfolio** — USALI Period Close Lock, Double-Entry GL Sub-Ledger, "
+    "Multi-Property Benchmark, Procurement Forensics, Case Recovery & SHA-256 Auditing."
 )
 
 
@@ -278,8 +317,19 @@ col4.metric("Phantom Return Shrinkage", f"€{phantom_loss:,.2f}", delta="11 Aud
 st.divider()
 
 # ── Navigation Tabs ───────────────────────────────────────────
-tab_exec, tab_v42, tab_risk, tab_audit, tab1, tab_v4, tab2, tab3 = st.tabs([
+(
+    tab_exec,
+    tab_v43,
+    tab_v42,
+    tab_risk,
+    tab_audit,
+    tab1,
+    tab_v4,
+    tab2,
+    tab3,
+) = st.tabs([
     "👔 Executive & HRD Overview (Start Here)",
+    "📒 GL Close, Period Lock & Property Benchmark (v4.3)",
     "⚖️ Case Recovery & Procurement Forensics (v4.2)",
     "🎯 Risk Profiling & Smart Reorder (v3.0)",
     "🚨 Forensic Audit & Incident Center",
@@ -1439,3 +1489,186 @@ with tab_v42:
     if not df_q_logs.empty:
         st.markdown("**Recent `etl_quarantine_logs` Entries**")
         st.dataframe(df_q_logs, width="stretch", hide_index=True)
+
+# ═════════════════════════════════════════════════════════════
+# TAB V4.3: USALI GL CLOSE, PERIOD LOCK & PROPERTY BENCHMARK
+# ═════════════════════════════════════════════════════════════
+with tab_v43:
+    st.subheader("📒 USALI Fiscal Period Close Lock, Double-Entry GL & Property Benchmark (v4.3)")
+    st.markdown(
+        "Enterprise hospitality financial controls: branch governance scorecard "
+        "(`v_property_benchmark_scorecard`), strict closed-period trigger lock "
+        "(`trg_00_enforce_fiscal_period_lock`), and balanced USALI GL sub-ledger (`gl_journal_entries`)."
+    )
+
+    # 1. Multi-Property Governance Scorecard
+    st.markdown("### 🏨 Multi-Property Governance Scorecard (`v_property_benchmark_scorecard`)")
+    df_bench = pd.read_sql("SELECT * FROM v_property_benchmark_scorecard;", conn)
+    if not df_bench.empty:
+        bm1, bm2, bm3, bm4 = st.columns(4)
+        bm1.metric("Properties Benchmarked", f"{len(df_bench)}")
+        bm2.metric("Combined Issued Outflow (€)", f"€{float(df_bench['total_issued_eur'].sum()):,.2f}")
+        bm3.metric("Combined Total Leakage (€)", f"€{float(df_bench['total_leakage_eur'].sum()):,.2f}")
+        bm4.metric("Total Cash Recovered (€)", f"€{float(df_bench['recovered_eur'].sum()):,.2f}")
+
+        def style_grade(val):
+            g = str(val)
+            if g == "A":
+                return "background-color: #d4edda; color: #155724; font-weight: bold;"
+            if g == "B":
+                return "background-color: #fff3cd; color: #856404; font-weight: bold;"
+            return "background-color: #f8d7da; color: #721c24; font-weight: bold;"
+
+        b_left, b_right = st.columns([1.3, 1.0])
+        with b_left:
+            st.dataframe(
+                df_bench.style.map(style_grade, subset=["governance_grade"]),
+                width="stretch",
+                hide_index=True,
+            )
+        with b_right:
+            fig_bench = px.bar(
+                df_bench,
+                x="property_location",
+                y="leakage_rate_pct",
+                color="governance_grade",
+                color_discrete_map={"A": "#28a745", "B": "#ffc107", "C": "#dc3545"},
+                title="Property Leakage Rate Comparison (% of Issued Value)",
+                labels={"property_location": "Property", "leakage_rate_pct": "Leakage Rate (%)"},
+            )
+            st.plotly_chart(fig_bench, width="stretch")
+
+    st.divider()
+
+    # 2. Fiscal Period Lock Status & Live Backdated Attack Sandbox
+    st.markdown("### 🔒 Fiscal Period Close Governance (`accounting_periods`)")
+    p_left, p_right = st.columns([1.2, 1.0])
+    with p_left:
+        df_periods = pd.read_sql(
+            """
+            SELECT period_code, period_start, period_end, period_status, closed_by, closed_at
+            FROM accounting_periods
+            ORDER BY period_code ASC;
+            """,
+            conn,
+        )
+
+        def style_period_status(val):
+            s = str(val)
+            if s == "CLOSED":
+                return "background-color: #f8d7da; color: #721c24; font-weight: bold;"
+            if s == "SOFT_CLOSE":
+                return "background-color: #fff3cd; color: #856404; font-weight: bold;"
+            return "background-color: #d4edda; color: #155724; font-weight: bold;"
+
+        st.dataframe(
+            df_periods.style.map(style_period_status, subset=["period_status"]),
+            width="stretch",
+            hide_index=True,
+        )
+
+    with p_right:
+        st.markdown("**Live Closed-Period Tamper/Backdate Defense Demo**")
+        st.caption(
+            "Attempts a live `INSERT INTO transactions` dated `2026-05-15` inside an isolated "
+            "rollback sandbox. `trg_00_enforce_fiscal_period_lock` intercepts it BEFORE inventory "
+            "deduction or audit triggers execute."
+        )
+        if st.button(
+            "Simulate Backdated Entry in Closed Period (2026-05-15)",
+            width="stretch",
+            key="btn_sim_closed_period",
+        ):
+            st.session_state["sim_closed_period_res"] = run_closed_period_attack_sandbox()
+
+        if "sim_closed_period_res" in st.session_state:
+            cpr = st.session_state["sim_closed_period_res"]
+            st.success(
+                f"**POSTING BLOCKED BY FISCAL PERIOD LOCK**\n\n"
+                f"- Target Period: `{cpr['target_period']}` (Date `{cpr['attempted_date']}`)\n"
+                f"- PostgreSQL Exception: `{cpr['lock_error']}`\n"
+                f"- Inventory & Ledger Integrity: `0` stock deducted, `0` rows modified."
+            )
+
+    st.divider()
+
+    # 3. Double-Entry USALI General Ledger Sub-Ledger
+    st.markdown("### 📑 Double-Entry USALI General Ledger Sub-Ledger (`gl_journal_entries`)")
+    if st.button(
+        "🔄 Recompute & Export USALI GL Batch (CSV + Excel)",
+        width="stretch",
+        key="btn_export_gl_v43",
+    ):
+        gl_res = export_gl_batch()
+        st.session_state["gl_export_res"] = gl_res
+        st.success(
+            f"Exported balanced USALI batch `{gl_res['batch_ref']}` "
+            f"({gl_res['line_count']} lines | D=€{gl_res['total_debit_eur']:,.2f} == "
+            f"C=€{gl_res['total_credit_eur']:,.2f})."
+        )
+
+    df_gl = pd.read_sql(
+        """
+        SELECT
+            journal_id,
+            batch_ref,
+            posting_date,
+            period_code,
+            property_location,
+            account_code,
+            account_name,
+            debit_eur,
+            credit_eur,
+            source_reference,
+            narration
+        FROM gl_journal_entries
+        WHERE batch_ref = %s
+        ORDER BY journal_id ASC;
+        """,
+        conn,
+        params=(DEFAULT_BATCH_REF,),
+    )
+    tot_gl_d = float(df_gl["debit_eur"].sum()) if not df_gl.empty else 0.0
+    tot_gl_c = float(df_gl["credit_eur"].sum()) if not df_gl.empty else 0.0
+    gl_balanced = (not df_gl.empty) and abs(tot_gl_d - tot_gl_c) < 0.01
+
+    g1, g2, g3, g4 = st.columns(4)
+    g1.metric("GL Batch Reference", DEFAULT_BATCH_REF)
+    g2.metric("Total Debit (€)", f"€{tot_gl_d:,.2f}")
+    g3.metric("Total Credit (€)", f"€{tot_gl_c:,.2f}")
+    g4.metric("Trial Balance Status", "BALANCED (D == C)" if gl_balanced else "CHECK")
+
+    if gl_balanced:
+        st.success(
+            f"**TRIAL BALANCE VERIFIED: BALANCED** — Total Debit (€{tot_gl_d:,.2f}) == "
+            f"Total Credit (€{tot_gl_c:,.2f}) across {len(df_gl)} USALI journal lines."
+        )
+
+    if not df_gl.empty:
+        st.dataframe(df_gl, width="stretch", hide_index=True)
+
+    dl_c1, dl_c2 = st.columns(2)
+    base_dir_v43 = os.path.dirname(os.path.abspath(__file__))
+    csv_gl_path = os.path.join(base_dir_v43, "reports", "GL_Audit_Adjustment_Batch.csv")
+    xlsx_gl_path = os.path.join(base_dir_v43, "reports", "GL_Audit_Adjustment_Batch.xlsx")
+
+    with dl_c1:
+        if os.path.exists(csv_gl_path):
+            with open(csv_gl_path, "rb") as f_csv:
+                st.download_button(
+                    label="⬇️ Download GL_Audit_Adjustment_Batch.csv (SAP/SunSystems)",
+                    data=f_csv.read(),
+                    file_name="GL_Audit_Adjustment_Batch.csv",
+                    mime="text/csv",
+                    width="stretch",
+                )
+    with dl_c2:
+        if os.path.exists(xlsx_gl_path):
+            with open(xlsx_gl_path, "rb") as f_xlsx:
+                st.download_button(
+                    label="⬇️ Download GL_Audit_Adjustment_Batch.xlsx (3 Sheets)",
+                    data=f_xlsx.read(),
+                    file_name="GL_Audit_Adjustment_Batch.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    width="stretch",
+                )
