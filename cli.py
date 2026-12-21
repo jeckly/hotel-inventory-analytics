@@ -109,7 +109,7 @@ def collect_system_status() -> Dict[str, Any]:
     gl_d = round(float(gl_debit or 0.0), 2)
     gl_c = round(float(gl_credit or 0.0), 2)
     return {
-        "version": "4.3.2",
+        "version": "4.4.0",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "ledger": {
             "is_valid": bool(chain_row[0]) if chain_row else False,

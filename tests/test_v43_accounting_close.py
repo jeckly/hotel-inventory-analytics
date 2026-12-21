@@ -245,7 +245,7 @@ class TestPropertyBenchmarkAndCLI(unittest.TestCase):
             rc = cli.main(["status", "--json"])
         self.assertEqual(rc, 0)
         data = json.loads(buf.getvalue())
-        self.assertEqual(data["version"], "4.3.2")
+        self.assertEqual(data["version"], "4.4.0")
         self.assertTrue(data["ledger"]["is_valid"])
         self.assertTrue(data["gl_batch"]["is_balanced"])
         self.assertEqual(data["gl_batch"]["batch_ref"], DEFAULT_BATCH_REF)

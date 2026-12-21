@@ -10,14 +10,20 @@ Run locally:
 """
 
 import os
+import json
+import logging
+import re
 import secrets
+import time
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import psycopg2
-from fastapi import Depends, FastAPI, HTTPException, Query, Security, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Security, status
+from fastapi.responses import JSONResponse
 from fastapi.security.api_key import APIKeyHeader
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, confloat, constr
 
 from analytics.alert_dispatcher import build_morning_briefing
 from analytics.executive_qa import answer_executive_question
@@ -26,6 +32,13 @@ from analytics.gl_exporter import DEFAULT_BATCH_REF
 
 API_KEY_NAME = "X-API-Key"
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+logger = logging.getLogger("hotel_inventory.api")
+
+AssignedAuditor = constr(strip_whitespace=True, min_length=1, max_length=120)
+CaseStatusText = constr(strip_whitespace=True, min_length=1, max_length=32)
+HRActionText = constr(strip_whitespace=True, min_length=1, max_length=2000)
+RecoveredAmount = confloat(ge=0.0, le=10_000_000.0, allow_inf_nan=False)
 
 
 def get_expected_api_key() -> str:
@@ -209,11 +222,11 @@ class CaseSummaryResponse(BaseModel):
 
 
 class CaseResolveRequest(BaseModel):
-    log_id: int
-    assigned_auditor: str
-    case_status: str
-    hr_action_taken: Optional[str] = None
-    recovered_amount_eur: float = 0.0
+    log_id: int = Field(gt=0)
+    assigned_auditor: AssignedAuditor
+    case_status: CaseStatusText
+    hr_action_taken: Optional[HRActionText] = None
+    recovered_amount_eur: RecoveredAmount = 0.0
 
 
 class CaseResolveResponse(BaseModel):
@@ -292,35 +305,90 @@ class AccountingPeriodsResponse(BaseModel):
 app = FastAPI(
     title="Hotel Inventory Audit & Forensic Analytics API",
     description=(
-        "Enterprise v4.3 REST API exposing cryptographic audit-chain verification, "
+        "Enterprise v4.4 REST API exposing cryptographic audit-chain verification, "
         "predictive staff risk scoring, Benford forensics, GM briefings, Q&A, "
         "RBAC governance, procurement anomalies, case recovery, USALI GL journals, "
         "fiscal period close locks, and multi-property benchmarks."
     ),
-    version="4.3.2",
+    version="4.4.0",
 )
+
+
+@app.middleware("http")
+async def request_context_middleware(request: Request, call_next):
+    supplied_id = request.headers.get("X-Request-ID", "")
+    request_id = (
+        supplied_id if REQUEST_ID_PATTERN.fullmatch(supplied_id) else str(uuid.uuid4())
+    )
+    request.state.request_id = request_id
+    started = time.perf_counter()
+    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        response.headers["X-Request-ID"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+    finally:
+        logger.info(
+            json.dumps(
+                {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": status_code,
+                    "latency_ms": round((time.perf_counter() - started) * 1000, 3),
+                    "request_id": request_id,
+                },
+                separators=(",", ":"),
+            )
+        )
+
+
+@app.exception_handler(psycopg2.Error)
+async def database_exception_handler(request: Request, _exc: psycopg2.Error):
+    request_id = getattr(request.state, "request_id", str(uuid.uuid4()))
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "error": "database_unavailable",
+            "message": "Database service is temporarily unavailable.",
+            "request_id": request_id,
+        },
+        headers={"X-Request-ID": request_id},
+    )
 
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 def health_check():
     """Public health check verifying PostgreSQL availability."""
+    conn = None
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
             cur.execute("SELECT 1;")
             cur.fetchone()
-        conn.close()
         return HealthResponse(
             status="healthy",
-            version="4.3.2",
+            version="4.4.0",
             database="connected",
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
-    except Exception as exc:
+    except psycopg2.Error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Database connection failed: {exc}",
-        ) from exc
+            detail={
+                "status": "degraded",
+                "database": "unavailable",
+                "message": "Database service is temporarily unavailable.",
+            },
+        )
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 @app.get(
@@ -476,6 +544,7 @@ def ask_executive_assistant(
     q: str = Query(
         ...,
         min_length=2,
+        max_length=500,
         description="Plain-English question for the audit ledger (e.g. 'How much money is leaking?')",
     ),
     _api_key: str = Depends(verify_api_key),
@@ -700,17 +769,6 @@ def resolve_audit_case(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid case_status '{payload.case_status}'. Allowed: {sorted(allowed_statuses)}",
         )
-    if not payload.assigned_auditor.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="assigned_auditor must not be empty.",
-        )
-    if payload.recovered_amount_eur < 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="recovered_amount_eur must be >= 0.",
-        )
-
     conn = get_db_connection()
     conn.autocommit = False
     try:
@@ -773,12 +831,15 @@ def resolve_audit_case(
     except HTTPException:
         conn.rollback()
         raise
-    except Exception as exc:
+    except psycopg2.Error:
+        conn.rollback()
+        raise
+    except Exception:
         conn.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to upsert case resolution: {exc}",
-        ) from exc
+            detail="Failed to upsert case resolution.",
+        )
     finally:
         conn.close()
 
