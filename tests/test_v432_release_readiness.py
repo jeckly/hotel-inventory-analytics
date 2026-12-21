@@ -29,7 +29,7 @@ def operation_set(schema):
 
 class TestV432ReleaseReadiness(unittest.TestCase):
     def test_openapi_snapshot_is_valid_and_matches_live_operations(self):
-        snapshot_path = ROOT / "docs" / "openapi_v4.3.json"
+        snapshot_path = ROOT / "docs" / "openapi_v4.4.json"
         snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
         live = app.openapi()
         self.assertEqual(operation_set(snapshot), operation_set(live))
@@ -89,11 +89,11 @@ class TestV432ReleaseReadiness(unittest.TestCase):
             self.assertGreater((ROOT / relative).stat().st_size, 0)
 
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("4.3.2", readme)
+        self.assertIn("4.4.0", readme)
         self.assertIn("docs/ARCHITECTURE_AND_DATA_MODEL.md", readme)
         self.assertIn("docs/CASE_STUDY_STAR.md", readme)
         self.assertIn("docs/INTERVIEW_QA.md", readme)
-        self.assertIn("docs/openapi_v4.3.json", readme)
+        self.assertIn("docs/openapi_v4.4.json", readme)
 
         route_count = sum(
             1
@@ -103,7 +103,7 @@ class TestV432ReleaseReadiness(unittest.TestCase):
         )
         self.assertEqual(route_count, 13)
         test_modules = list((ROOT / "tests").glob("test_*.py"))
-        self.assertEqual(len(test_modules), 7)
+        self.assertEqual(len(test_modules), 8)
         dashboard = (ROOT / "app_dashboard.py").read_text(encoding="utf-8")
         tabs = re.search(r"st\.tabs\(\s*\[(.*?)\]\s*\)", dashboard, re.DOTALL)
         self.assertIsNotNone(tabs)

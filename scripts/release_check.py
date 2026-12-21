@@ -61,9 +61,9 @@ def local_markdown_link_errors():
 
 
 def check_openapi_snapshot():
-    snapshot_path = ROOT / "docs" / "openapi_v4.3.json"
+    snapshot_path = ROOT / "docs" / "openapi_v4.4.json"
     if not snapshot_path.is_file():
-        raise RuntimeError("docs/openapi_v4.3.json is missing.")
+        raise RuntimeError("docs/openapi_v4.4.json is missing.")
     snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
     live = app.openapi()
 
@@ -77,6 +77,8 @@ def check_openapi_snapshot():
 
     if operations(snapshot) != operations(live):
         raise RuntimeError("OpenAPI snapshot paths/methods are stale.")
+    if snapshot.get("info", {}).get("version") != app.version:
+        raise RuntimeError("OpenAPI snapshot version differs from the running API version.")
     snapshot_scheme = snapshot.get("components", {}).get("securitySchemes", {})
     if not any(
         scheme.get("type") == "apiKey" and scheme.get("name") == "X-API-Key"
@@ -84,6 +86,50 @@ def check_openapi_snapshot():
     ):
         raise RuntimeError("OpenAPI snapshot is missing the X-API-Key security scheme.")
     print(f"OpenAPI snapshot OK: {len(operations(live))} operations.")
+
+
+def check_v44_artifacts():
+    required = [
+        "docs/DATA_DICTIONARY.md",
+        "docs/FORENSIC_METHODOLOGY.md",
+        "docs/SCALE_BENCHMARK.md",
+        "docs/SHOWCASE.md",
+        "docs/RELEASE_NOTES_v4.4.0.md",
+        "reports/scale_benchmark_results.json",
+        "reports/forensic_sensitivity.json",
+    ]
+    required.extend(
+        f"docs/assets/{name}"
+        for name in (
+            "01_benford_1st_2nd_and_rounding.png",
+            "02_property_benchmark_exposure.png",
+            "03_staff_risk_scatter.png",
+            "04_procurement_anomalies.png",
+            "05_scale_benchmark_latency.png",
+            "06_forensic_sensitivity_ablation.png",
+        )
+    )
+    missing = [relative for relative in required if not (ROOT / relative).is_file()]
+    if missing:
+        raise RuntimeError("Missing v4.4 artifacts: " + ", ".join(missing))
+
+    scale = json.loads((ROOT / "reports" / "scale_benchmark_results.json").read_text(encoding="utf-8"))
+    forensic = json.loads(
+        (ROOT / "reports" / "forensic_sensitivity.json").read_text(encoding="utf-8")
+    )
+    if scale["row_counts"]["scaled"]["transactions"] <= 10_000:
+        raise RuntimeError("Scale benchmark does not include the required production-scale row count.")
+    if not {"before", "after"}.issubset(scale["benchmark"]["simulated_hotel_scale"]):
+        raise RuntimeError("Scale benchmark is missing its before/after comparison.")
+    if not {"benford_second_digit", "rounding_bias", "mad_threshold_sensitivity"}.issubset(forensic):
+        raise RuntimeError("Forensic sensitivity report is missing required analysis sections.")
+    empty_charts = [
+        relative for relative in required
+        if relative.endswith(".png") and (ROOT / relative).stat().st_size <= 1_000
+    ]
+    if empty_charts:
+        raise RuntimeError("Empty or undersized v4.4 charts: " + ", ".join(empty_charts))
+    print("v4.4 artifact integrity OK: reports, documentation, and six non-empty charts.")
 
 
 def check_secret_hygiene():
@@ -162,6 +208,10 @@ def main():
     args = parser.parse_args()
     try:
         run_command("Repository-wide flake8", ["flake8", "."])
+        run_command(
+            "Static security AST audit",
+            [sys.executable, "scripts/security_audit.py"],
+        )
         python_files = tracked_python_files()
         if not python_files:
             raise RuntimeError("No tracked Python files were found.")
@@ -174,6 +224,7 @@ def main():
             bootstrap_command.append("--with-temp-db")
         run_command("Docker bootstrap verification", bootstrap_command)
         check_openapi_snapshot()
+        check_v44_artifacts()
         check_secret_hygiene()
 
         link_errors = local_markdown_link_errors()
