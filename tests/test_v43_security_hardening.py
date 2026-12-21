@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import psycopg2
+from psycopg2 import sql
 from fastapi.testclient import TestClient
 
 from analytics.gl_exporter import DEFAULT_BATCH_REF, export_gl_batch
@@ -85,7 +86,9 @@ class TestFiscalPeriodBoundaryAndTypes(RollbackDatabaseTestCase):
 
         for txn_type in ("ISSUE", "RECEIVING", "RETURN", "ADJUSTMENT"):
             savepoint = f"sp_closed_{txn_type.lower()}"
-            self.cur.execute(f"SAVEPOINT {savepoint};")
+            self.cur.execute(
+                sql.SQL("SAVEPOINT {}").format(sql.Identifier(savepoint))
+            )
             with self.assertRaises(psycopg2.Error) as ctx:
                 self._insert_transaction(
                     txn_type,
@@ -95,7 +98,9 @@ class TestFiscalPeriodBoundaryAndTypes(RollbackDatabaseTestCase):
                     f"UNITTEST-CLOSED-{txn_type}",
                 )
             self.assertIn("ACCOUNTING PERIOD LOCK", str(ctx.exception))
-            self.cur.execute(f"ROLLBACK TO SAVEPOINT {savepoint};")
+            self.cur.execute(
+                sql.SQL("ROLLBACK TO SAVEPOINT {}").format(sql.Identifier(savepoint))
+            )
 
             self.cur.execute(
                 "SELECT qty_on_hand FROM inventory_stock WHERE stock_id = %s;",
@@ -205,11 +210,17 @@ class TestCryptographicTamperAndRBAC(RollbackDatabaseTestCase):
             )
             for operation_index, operation in enumerate(operations):
                 savepoint = f"sp_{role}_{operation_index}"
-                self.cur.execute(f"SAVEPOINT {savepoint};")
-                self.cur.execute("SET LOCAL ROLE " + role + ";")
+                self.cur.execute(
+                    sql.SQL("SAVEPOINT {}").format(sql.Identifier(savepoint))
+                )
+                self.cur.execute(
+                    sql.SQL("SET LOCAL ROLE {}").format(sql.Identifier(role))
+                )
                 with self.assertRaises(psycopg2.Error):
                     self.cur.execute(operation)
-                self.cur.execute(f"ROLLBACK TO SAVEPOINT {savepoint};")
+                self.cur.execute(
+                    sql.SQL("ROLLBACK TO SAVEPOINT {}").format(sql.Identifier(savepoint))
+                )
                 self.cur.execute("RESET ROLE;")
 
 

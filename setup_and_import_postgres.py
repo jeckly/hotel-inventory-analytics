@@ -90,11 +90,16 @@ def import_csv_data(conn):
             # Read CSV header to get column list
             df_sample = pd.read_csv(filepath, nrows=1)
             columns = list(df_sample.columns)
-            cols_clause = ", ".join(columns)
+            columns_sql = sql.SQL(", ").join(
+                sql.Identifier(column) for column in columns
+            )
+            copy_query = sql.SQL(
+                "COPY {} ({}) FROM STDIN WITH "
+                "(FORMAT csv, HEADER true, ENCODING 'utf-8')"
+            ).format(sql.Identifier(table), columns_sql)
 
             with open(filepath, "r", encoding="utf-8") as f:
-                copy_query = f"COPY {table} ({cols_clause}) FROM STDIN WITH (FORMAT csv, HEADER true, ENCODING 'utf-8')"
-                cur.copy_expert(copy_query, f)
+                cur.copy_expert(copy_query.as_string(conn), f)
             print(f"  [OK] Imported {filename:<26s} -> {table}")
 
         # Reset sequences
@@ -111,7 +116,12 @@ def import_csv_data(conn):
             ("transaction_lines", "line_id", "transaction_lines_line_id_seq"),
         ]
         for tbl, col, seq in seq_resets:
-            cur.execute(f"SELECT setval('{seq}', (SELECT COALESCE(MAX({col}), 1) FROM {tbl}));")
+            cur.execute(
+                sql.SQL(
+                    "SELECT setval(%s, (SELECT COALESCE(MAX({}), 1) FROM {}));"
+                ).format(sql.Identifier(col), sql.Identifier(tbl)),
+                (seq,),
+            )
 
     conn.commit()
     print("[OK] All tables imported and sequences reset.")
@@ -129,7 +139,9 @@ def verify_tables(conn):
     print("=" * 50)
     with conn.cursor() as cur:
         for tbl in tables:
-            cur.execute(f"SELECT COUNT(*) FROM {tbl};")
+            cur.execute(
+                sql.SQL("SELECT COUNT(*) FROM {};").format(sql.Identifier(tbl))
+            )
             count = cur.fetchone()[0]
             print(f"  {tbl:<22s} : {count:>6,} baris")
     print("=" * 50)

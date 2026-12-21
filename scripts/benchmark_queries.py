@@ -16,6 +16,7 @@ import os
 from typing import Any, Dict, List, Tuple
 
 import psycopg2
+from psycopg2 import sql
 
 TUNING_INDEXES = [
     "idx_txn_type_date_dept_cov",
@@ -91,7 +92,7 @@ def run_explain(cur, sql_text: str, runs: int = 3) -> Dict[str, Any]:
     explain_sql = f"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) {sql_text}"
     samples = []
     for _ in range(runs):
-        cur.execute(explain_sql)
+        cur.execute(explain_sql)  # nosec: sql_text is selected from fixed benchmark queries.
         payload = cur.fetchone()[0][0]
         plan = payload["Plan"]
         exec_ms = float(payload["Execution Time"])
@@ -133,7 +134,9 @@ def run_benchmark(output_json_path: str = None) -> List[Dict[str, Any]]:
     try:
         with conn_before.cursor() as cur:
             for idx_name in TUNING_INDEXES:
-                cur.execute(f"DROP INDEX IF EXISTS {idx_name};")
+                cur.execute(
+                    sql.SQL("DROP INDEX IF EXISTS {}").format(sql.Identifier(idx_name))
+                )
             cur.execute("ANALYZE;")
             for label, sql_text in BENCHMARK_QUERIES:
                 before_metrics[label] = run_explain(cur, sql_text)

@@ -116,14 +116,14 @@ print("Generating Minibar Audit Analysis chart (English)...")
 # Phantom transaction IDs identified during generation
 phantom_txn_ids = (19, 110, 207, 256, 303, 390, 400, 473, 532, 541, 591)
 
-q_minibar = f"""
+q_minibar = """
 SELECT
     t.txn_id,
     l.location_name,
     i.item_name,
     tl.quantity,
     tl.unit_price * tl.quantity AS total_value_eur,
-    CASE WHEN t.txn_id IN {phantom_txn_ids} THEN 'Phantom Return (Physical Shrinkage)'
+    CASE WHEN t.txn_id = ANY(%s) THEN 'Phantom Return (Physical Shrinkage)'
          ELSE 'Verified Return (Restocked)'
     END AS return_status
 FROM transactions t
@@ -132,7 +132,7 @@ JOIN items i ON tl.item_id = i.item_id
 JOIN locations l ON t.location_id = l.location_id
 WHERE t.txn_type = 'RETURN' AND i.category_id = 3;
 """
-df_minibar = pd.read_sql(q_minibar, conn)
+df_minibar = pd.read_sql(q_minibar, conn, params=(list(phantom_txn_ids),))
 
 fig, (ax3, ax4) = plt.subplots(1, 2, figsize=(16, 6))
 

@@ -295,12 +295,12 @@ def load_kpis():
         hoarding_cost = cur.fetchone()[0]
 
         phantom_ids = (19, 110, 207, 256, 303, 390, 400, 473, 532, 541, 591)
-        cur.execute(f"""
+        cur.execute("""
             SELECT ROUND(SUM(tl.quantity * tl.unit_price), 2)
             FROM transactions t
             JOIN transaction_lines tl ON t.txn_id = tl.txn_id
-            WHERE t.txn_id IN {phantom_ids};
-        """)
+            WHERE t.txn_id = ANY(%s);
+        """, (list(phantom_ids),))
         phantom_loss = cur.fetchone()[0]
 
     return total_txns, total_items, hoarding_cost, phantom_loss
@@ -1112,7 +1112,7 @@ with tab2:
     )
 
     phantom_ids = (19, 110, 207, 256, 303, 390, 400, 473, 532, 541, 591)
-    q_mb = f"""
+    q_mb = """
         SELECT
             t.txn_id,
             t.reference_no,
@@ -1123,7 +1123,7 @@ with tab2:
             tl.quantity AS return_qty,
             tl.unit_price,
             ROUND(tl.unit_price * tl.quantity, 2) AS monetary_value_eur,
-            CASE WHEN t.txn_id IN {phantom_ids} THEN '🔴 Phantom Return (Physical Shrinkage)'
+            CASE WHEN t.txn_id = ANY(%s) THEN '🔴 Phantom Return (Physical Shrinkage)'
                  ELSE '🟢 Verified Return'
             END AS audit_status
         FROM transactions t
@@ -1133,7 +1133,7 @@ with tab2:
         WHERE t.txn_type = 'RETURN' AND i.category_id = 3
         ORDER BY t.txn_date DESC;
     """
-    df_mb = pd.read_sql(q_mb, conn)
+    df_mb = pd.read_sql(q_mb, conn, params=(list(phantom_ids),))
 
     col_p1, col_p2 = st.columns([1, 2])
     with col_p1:
