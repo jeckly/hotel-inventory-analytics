@@ -1,0 +1,379 @@
+{
+  "generated_at": "2026-12-21T06:40:36Z",
+  "database": "inventory_db_scale_v44",
+  "method": {
+    "baseline": "Compose clean-room seed; custom 09 tuning indexes and MV removed.",
+    "scale_load": "Deterministic INSERT/SELECT generate_series; transaction and line user triggers disabled only during temporary bulk load; audit hash trigger remained enabled.",
+    "warmup_runs": 1,
+    "measured_runs": 3,
+    "scale_targets": {
+      "transactions": 20450,
+      "transaction_lines": 60000,
+      "audit_logs": 25900
+    },
+    "audit_chain": {
+      "is_valid": true,
+      "rows_checked": 25900
+    }
+  },
+  "row_counts": {
+    "baseline": {
+      "transactions": 818,
+      "transaction_lines": 4278,
+      "audit_logs": 1036
+    },
+    "scaled": {
+      "transactions": 20450,
+      "transaction_lines": 63174,
+      "audit_logs": 25900
+    }
+  },
+  "benchmark": {
+    "seed_baseline": {
+      "before": {
+        "scale": "seed baseline",
+        "variant": "before",
+        "queries": {
+          "Q1 Month-End Hoarding Breakdown": {
+            "median_execution_time_ms": 2.452,
+            "shared_hit_buffers": 99,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "Q2 SKU Consumption Rollup": {
+            "median_execution_time_ms": 0.428,
+            "shared_hit_buffers": 61,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Bitmap Heap Scan",
+              "Bitmap Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "Q3 Live Audit Summary Join": {
+            "median_execution_time_ms": 5.168,
+            "shared_hit_buffers": 3227,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "Q4 KPI Cache Read": {
+            "median_execution_time_ms": 4.759,
+            "shared_hit_buffers": 3227,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Scan",
+              "Seq Scan"
+            ]
+          }
+        },
+        "materialized_view_refresh_median_ms": null
+      },
+      "after": {
+        "scale": "seed baseline",
+        "variant": "after",
+        "queries": {
+          "Q1 Month-End Hoarding Breakdown": {
+            "median_execution_time_ms": 1.474,
+            "shared_hit_buffers": 99,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "Q2 SKU Consumption Rollup": {
+            "median_execution_time_ms": 0.526,
+            "shared_hit_buffers": 61,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Bitmap Heap Scan",
+              "Bitmap Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "Q3 Live Audit Summary Join": {
+            "median_execution_time_ms": 3.415,
+            "shared_hit_buffers": 3155,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Only Scan",
+              "Seq Scan"
+            ]
+          },
+          "Q4 KPI Cache Read": {
+            "median_execution_time_ms": 0.015,
+            "shared_hit_buffers": 1,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          }
+        },
+        "materialized_view_refresh_median_ms": 10.837
+      },
+      "comparisons": {
+        "Q1 Month-End Hoarding Breakdown": {
+          "before": {
+            "median_execution_time_ms": 2.452,
+            "shared_hit_buffers": 99,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "after": {
+            "median_execution_time_ms": 1.474,
+            "shared_hit_buffers": 99,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "speedup_factor": 1.664,
+          "shared_hit_buffers_delta": 0
+        },
+        "Q2 SKU Consumption Rollup": {
+          "before": {
+            "median_execution_time_ms": 0.428,
+            "shared_hit_buffers": 61,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Bitmap Heap Scan",
+              "Bitmap Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "after": {
+            "median_execution_time_ms": 0.526,
+            "shared_hit_buffers": 61,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Bitmap Heap Scan",
+              "Bitmap Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "speedup_factor": 0.814,
+          "shared_hit_buffers_delta": 0
+        },
+        "Q3 Live Audit Summary Join": {
+          "before": {
+            "median_execution_time_ms": 5.168,
+            "shared_hit_buffers": 3227,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "after": {
+            "median_execution_time_ms": 3.415,
+            "shared_hit_buffers": 3155,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Only Scan",
+              "Seq Scan"
+            ]
+          },
+          "speedup_factor": 1.513,
+          "shared_hit_buffers_delta": -72
+        },
+        "Q4 KPI Cache Read": {
+          "before": {
+            "median_execution_time_ms": 4.759,
+            "shared_hit_buffers": 3227,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "after": {
+            "median_execution_time_ms": 0.015,
+            "shared_hit_buffers": 1,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "speedup_factor": 317.267,
+          "shared_hit_buffers_delta": -3226
+        }
+      }
+    },
+    "simulated_hotel_scale": {
+      "before": {
+        "scale": "simulated hotel scale",
+        "variant": "before",
+        "queries": {
+          "Q1 Month-End Hoarding Breakdown": {
+            "median_execution_time_ms": 20.801,
+            "shared_hit_buffers": 1139,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "Q2 SKU Consumption Rollup": {
+            "median_execution_time_ms": 13.939,
+            "shared_hit_buffers": 1122,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Bitmap Heap Scan",
+              "Bitmap Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "Q3 Live Audit Summary Join": {
+            "median_execution_time_ms": 47.175,
+            "shared_hit_buffers": 1650,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "Q4 KPI Cache Read": {
+            "median_execution_time_ms": 43.184,
+            "shared_hit_buffers": 1650,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          }
+        },
+        "materialized_view_refresh_median_ms": null
+      },
+      "after": {
+        "scale": "simulated hotel scale",
+        "variant": "after",
+        "queries": {
+          "Q1 Month-End Hoarding Breakdown": {
+            "median_execution_time_ms": 21.589,
+            "shared_hit_buffers": 1139,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "Q2 SKU Consumption Rollup": {
+            "median_execution_time_ms": 11.719,
+            "shared_hit_buffers": 490,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Only Scan",
+              "Seq Scan"
+            ]
+          },
+          "Q3 Live Audit Summary Join": {
+            "median_execution_time_ms": 75.451,
+            "shared_hit_buffers": 644,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Only Scan",
+              "Seq Scan"
+            ]
+          },
+          "Q4 KPI Cache Read": {
+            "median_execution_time_ms": 0.021,
+            "shared_hit_buffers": 1,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          }
+        },
+        "materialized_view_refresh_median_ms": 90.987
+      },
+      "comparisons": {
+        "Q1 Month-End Hoarding Breakdown": {
+          "before": {
+            "median_execution_time_ms": 20.801,
+            "shared_hit_buffers": 1139,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "after": {
+            "median_execution_time_ms": 21.589,
+            "shared_hit_buffers": 1139,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "speedup_factor": 0.963,
+          "shared_hit_buffers_delta": 0
+        },
+        "Q2 SKU Consumption Rollup": {
+          "before": {
+            "median_execution_time_ms": 13.939,
+            "shared_hit_buffers": 1122,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Bitmap Heap Scan",
+              "Bitmap Index Scan",
+              "Seq Scan"
+            ]
+          },
+          "after": {
+            "median_execution_time_ms": 11.719,
+            "shared_hit_buffers": 490,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Only Scan",
+              "Seq Scan"
+            ]
+          },
+          "speedup_factor": 1.189,
+          "shared_hit_buffers_delta": -632
+        },
+        "Q3 Live Audit Summary Join": {
+          "before": {
+            "median_execution_time_ms": 47.175,
+            "shared_hit_buffers": 1650,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "after": {
+            "median_execution_time_ms": 75.451,
+            "shared_hit_buffers": 644,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Index Only Scan",
+              "Seq Scan"
+            ]
+          },
+          "speedup_factor": 0.625,
+          "shared_hit_buffers_delta": -1006
+        },
+        "Q4 KPI Cache Read": {
+          "before": {
+            "median_execution_time_ms": 43.184,
+            "shared_hit_buffers": 1650,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "after": {
+            "median_execution_time_ms": 0.021,
+            "shared_hit_buffers": 1,
+            "shared_read_buffers": 0,
+            "scan_types": [
+              "Seq Scan"
+            ]
+          },
+          "speedup_factor": 2056.381,
+          "shared_hit_buffers_delta": -1649
+        }
+      }
+    }
+  }
+}
