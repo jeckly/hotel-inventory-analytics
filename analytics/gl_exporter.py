@@ -22,7 +22,7 @@ import os
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 try:
     import openpyxl
@@ -505,13 +505,16 @@ def export_gl_batch(
     posting_date: date = DEFAULT_POSTING_DATE,
     output_csv_path: str = "reports/GL_Audit_Adjustment_Batch.csv",
     output_xlsx_path: str = "reports/GL_Audit_Adjustment_Batch.xlsx",
+    connection: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Generate balanced USALI double-entry GL journal lines idempotently in PostgreSQL
     and export ERP-ready CSV + multi-sheet Excel workbooks.
     """
-    conn = get_db_connection()
-    conn.autocommit = False
+    conn = connection or get_db_connection()
+    owns_connection = connection is None
+    if owns_connection:
+        conn.autocommit = False
     try:
         with conn.cursor() as cur:
             adjustments = _fetch_property_adjustments(cur)
@@ -547,12 +550,14 @@ def export_gl_batch(
                 """,
                 lines,
             )
-        conn.commit()
+        if owns_connection:
+            conn.commit()
     except Exception:
         conn.rollback()
         raise
     finally:
-        conn.close()
+        if owns_connection:
+            conn.close()
 
     csv_abs = _write_csv(lines, output_csv_path)
     xlsx_abs = _write_excel(lines, batch_ref, period_code, output_xlsx_path)
