@@ -6,7 +6,7 @@
 [![Dashboard: Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![FastAPI: 0.165.0](https://img.shields.io/badge/API-FastAPI_0.165.0-009688?logo=fastapi&logoColor=white)](api/main.py)
 [![Docker: Ready](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
-[![Version: 4.3.2](https://img.shields.io/badge/Version-4.3.2_Release_Hardening-8A2BE2?logo=git&logoColor=white)]()
+[![Version: 4.4.0](https://img.shields.io/badge/Version-4.4.0_Forensic_Rigor-8A2BE2?logo=git&logoColor=white)]()
 [![Status: Release Review](https://img.shields.io/badge/Status-Release_Review-blue)]()
 
 ---
@@ -22,14 +22,31 @@
 | **Can an insider backdate or erase logs?** | **No.** `trg_00_enforce_fiscal_period_lock` blocks any backdated transaction in `CLOSED` periods (`2026-04`..`2026-07`) with `ACCOUNTING PERIOD LOCK`, `trg_audit_period_status_change` logs re-open attempts as `CRITICAL`, `10_rbac_security.sql` revokes `UPDATE/DELETE` (`16/16` compliant), `trg_prevent_audit_tampering` guards `audit_logs`, and `fn_verify_audit_chain()` verifies unbroken SHA-256 links. |
 | **Where should non-technical users start?** | Launch `streamlit run app_dashboard.py` — opens directly on **"👔 Executive & HRD Overview (Start Here)"**, **"📒 GL Close, Period Lock & Property Benchmark (v4.3)"**, and **"⚖️ Case Recovery & Procurement Forensics (v4.2)"**, or run `python cli.py status` from the terminal. |
 
-### v4.3.2 reviewer artifacts and verified repository facts
+### v4.4.0 reviewer artifacts and verified repository facts
 
-- **Current release:** `v4.3.2`; **13 FastAPI operations**, **9 Streamlit tabs**, **14 SQL files** (13 Docker init SQL mounts), **7 unittest modules**, and **36 test cases**.
+- **Current release:** `v4.4.0`; **13 FastAPI operations**, **9 Streamlit tabs**, **14 SQL files** (13 Docker init SQL mounts), **8 unittest modules**, and **45 test cases**.
 - **[Live architecture and data model](docs/ARCHITECTURE_AND_DATA_MODEL.md)** — generated from PostgreSQL catalogs, active triggers, and the live governance view.
 - **[STAR case study](docs/CASE_STUDY_STAR.md)** — current database metrics and clearly labeled modeled results.
 - **[Interview Q&A](docs/INTERVIEW_QA.md)** — technical design choices and known limitations.
-- **[OpenAPI snapshot](docs/openapi_v4.3.json)** — schema exported without starting FastAPI.
-- Run `python scripts/release_check.py` for the unified hygiene and integrity gate. Add `--with-temp-db` to request a clean-room Compose SQL replay in a disposable database.
+- **[OpenAPI snapshot](docs/openapi_v4.4.json)** — schema exported without starting FastAPI; the release gate verifies it matches all 13 operations.
+- **[Data dictionary](docs/DATA_DICTIONARY.md)**, **[forensic methodology](docs/FORENSIC_METHODOLOGY.md)**, **[scale benchmark](docs/SCALE_BENCHMARK.md)**, **[showcase gallery](docs/SHOWCASE.md)**, and **[v4.4.0 release notes](docs/RELEASE_NOTES_v4.4.0.md)**.
+- Run `python scripts/security_audit.py` for the offline AST and SQL import-parity check. Run `python scripts/release_check.py` for the unified hygiene and integrity gate. Add `--with-temp-db` to request a clean-room Compose SQL replay in a disposable database.
+
+### Showcase Preview
+
+| Forensic digit diagnostics | Property exposure |
+|---|---|
+| ![Benford and rounding chart](docs/assets/01_benford_1st_2nd_and_rounding.png) | ![Property exposure chart](docs/assets/02_property_benchmark_exposure.png) |
+
+| Staff risk signals | Procurement anomalies |
+|---|---|
+| ![Staff risk scatter chart](docs/assets/03_staff_risk_scatter.png) | ![Procurement anomalies chart](docs/assets/04_procurement_anomalies.png) |
+
+| Scale benchmark | Forensic sensitivity |
+|---|---|
+| ![Scale benchmark chart](docs/assets/05_scale_benchmark_latency.png) | ![Forensic sensitivity chart](docs/assets/06_forensic_sensitivity_ablation.png) |
+
+See [the full visual reviewer gallery](docs/SHOWCASE.md) for executive takeaways and supporting artifacts.
 
 ---
 
@@ -406,7 +423,7 @@ Executed across **2,471** `ISSUE` / `RETURN` transaction lines (`2,408` Benford 
 ### 3. Production FastAPI REST Microservice (`api/main.py`)
 Secured with `X-API-Key` header authentication. Set `AUDIT_API_KEY` in `.env`;
 protected routes return HTTP `503` if the server key is missing or blank, `401` for a missing or
-incorrect header, and `200` only for the configured key. This v4.3.2 hardening setup uses no
+incorrect header, and `200` only for the configured key. This v4.4.0 hardening setup uses no
 production fallback key. Pydantic response schemas remain enabled:
 
 | Method & Endpoint | Auth | Data Source / Execution | Purpose |
@@ -482,13 +499,14 @@ Extends v4.2 into full **hospitality accounting close & multi-property financial
 hotel-inventory-analytics/
 │
 ├── .github/workflows/
-│   └── ci_validation.yml              # GitHub Actions CI (Flake8, SQL Validation, v3–v4.3 Tests)
+│   └── ci_validation.yml              # GitHub Actions CI (Flake8, AST audit, SQL/OpenAPI validation, tests)
 ├── analytics/
 │   ├── __init__.py
 │   ├── alert_dispatcher.py            # Morning GM & Finance Digest -> alert_outbox (v4.1)
 │   ├── etl_validator.py               # Atomic ETL Batch Validator & Quarantine Pipeline (v4.2)
 │   ├── executive_qa.py                # Offline Plain-English Executive Q&A Engine (v4.1)
 │   ├── forensic_math.py               # Benford's Law & MAD Modified Z-Score Forensics (v4.0)
+│   ├── forensic_sensitivity.py        # Threshold ablation, second-digit Benford & rounding analysis (v4.4)
 │   ├── gl_exporter.py                 # Idempotent USALI Double-Entry GL Sub-Ledger Exporter (v4.3)
 │   ├── memo_generator.py              # Big-4 Printable HTML & Markdown Audit Dossier (v4.1)
 │   └── pitch_deck_generator.py        # 8-Slide Offline HTML Boardroom Pitch Deck (v4.2)
@@ -500,8 +518,12 @@ hotel-inventory-analytics/
 ├── scripts/
 │   ├── benchmark_queries.py           # EXPLAIN (ANALYZE, BUFFERS) Before/After Benchmark (v4.0)
 │   ├── export_architecture.py         # Live PostgreSQL catalog/trigger/RBAC architecture exporter
+│   ├── export_data_dictionary.py     # Read-only live table, view, column and row-count dictionary (v4.4)
 │   ├── export_openapi.py              # FastAPI OpenAPI snapshot exporter
-│   ├── release_check.py               # Unified lint, artifacts, links, ledger & GL gate
+│   ├── generate_showcase_charts.py   # Six deterministic, CPU-light reviewer charts (v4.4)
+│   ├── release_check.py               # Unified lint, AST security, artifacts, OpenAPI, ledger & GL gate
+│   ├── scale_benchmark.py             # Disposable 25x+ PostgreSQL benchmark (v4.4)
+│   ├── security_audit.py              # Offline AST security and CSV import parity audit (v4.4)
 │   └── verify_docker_bootstrap.py     # Static Compose and optional isolated DB bootstrap verifier
 ├── tests/
 │   ├── test_database_automation.py    # v3.0 Trigger & Stored Procedure tests (rollback isolated)
@@ -510,7 +532,8 @@ hotel-inventory-analytics/
 │   ├── test_v42_workflow.py           # v4.2 Procurement, Case State Machine, ETL & API tests
 │   ├── test_v43_accounting_close.py   # v4.3 Period Lock, USALI GL Balance, Benchmark, CLI & API tests
 │   ├── test_v43_security_hardening.py # v4.3.1 Auth, rollback, tamper, RBAC & GL checks
-│   └── test_v432_release_readiness.py # v4.3.2 Static release hygiene tests
+│   ├── test_v432_release_readiness.py # v4.3.2 Static release hygiene tests
+│   └── test_v44_rigor_and_resilience.py # v4.4 AST, forensic, artifact and API resilience checks
 │
 ├── .flake8                            # Shared CI linter configuration (max-line-length = 120)
 ├── cli.py                             # Unified Enterprise CLI Orchestrator (v4.3)
@@ -540,8 +563,14 @@ hotel-inventory-analytics/
 ├── docs/
 │   ├── ARCHITECTURE_AND_DATA_MODEL.md # Live PostgreSQL ERD, triggers & governance view
 │   ├── CASE_STUDY_STAR.md             # Live-metric STAR reviewer case study
+│   ├── DATA_DICTIONARY.md             # Live PostgreSQL tables, views, columns, keys and counts
+│   ├── FORENSIC_METHODOLOGY.md        # Threshold ablation, Benford, rounding and limitations
 │   ├── INTERVIEW_QA.md                # Technical reviewer/interview preparation
-│   └── openapi_v4.3.json              # Generated 13-operation OpenAPI snapshot
+│   ├── RELEASE_NOTES_v4.4.0.md        # Release-ready v4.4.0 notes
+│   ├── SCALE_BENCHMARK.md             # Seed vs 25x disposable PostgreSQL measurements
+│   ├── SHOWCASE.md                    # Six-chart visual reviewer gallery
+│   ├── assets/                        # Six generated v4.4.0 chart PNGs
+│   └── openapi_v4.4.json              # Generated 13-operation OpenAPI snapshot
 │
 ├── mock_data/                         # 10 Normalized CSV Datasets
 │   ├── 01_locations.csv
@@ -557,6 +586,8 @@ hotel-inventory-analytics/
 │
 └── reports/                           # Analytical Visual, Dossier, Deck, GL & Excel Assets
     ├── benchmark_results.json
+    ├── forensic_sensitivity.json      # v4.4 threshold ablation and digit analysis
+    ├── scale_benchmark_results.json   # v4.4 disposable 25x scale measurement
     ├── Executive_Audit_Investigation_Memo.html
     ├── Executive_Audit_Investigation_Memo.md
     ├── Executive_Audit_Report.xlsx
