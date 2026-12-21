@@ -31,7 +31,7 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # ── Date range: 6 months (April – September 2026) ───────────
 START_DATE = datetime(2026, 4, 1)
-END_DATE   = datetime(2026, 9, 30)
+END_DATE = datetime(2026, 9, 30)
 
 
 def random_date(start=START_DATE, end=END_DATE):
@@ -50,10 +50,38 @@ def random_timestamp(start=START_DATE, end=END_DATE):
 #  1. LOCATIONS  (4 rows)
 # ═════════════════════════════════════════════════════════════
 locations = pd.DataFrame([
-    {"location_id": 1, "location_name": "Grand Hotel Berlin",     "location_type": "hotel",   "address": "Unter den Linden 15",  "city": "Berlin",    "country": "Germany"},
-    {"location_id": 2, "location_name": "Riverside Hotel München", "location_type": "hotel",   "address": "Maximilianstraße 42",  "city": "München",   "country": "Germany"},
-    {"location_id": 3, "location_name": "Harbor Factory Hamburg",  "location_type": "factory", "address": "Hafenstraße 88",       "city": "Hamburg",   "country": "Germany"},
-    {"location_id": 4, "location_name": "City Hotel Frankfurt",    "location_type": "hotel",   "address": "Kaiserstraße 7",       "city": "Frankfurt", "country": "Germany"},
+    {
+        "location_id": 1,
+        "location_name": "Grand Hotel Berlin",
+        "location_type": "hotel",
+        "address": "Unter den Linden 15",
+        "city": "Berlin",
+        "country": "Germany",
+    },
+    {
+        "location_id": 2,
+        "location_name": "Riverside Hotel München",
+        "location_type": "hotel",
+        "address": "Maximilianstraße 42",
+        "city": "München",
+        "country": "Germany",
+    },
+    {
+        "location_id": 3,
+        "location_name": "Harbor Factory Hamburg",
+        "location_type": "factory",
+        "address": "Hafenstraße 88",
+        "city": "Hamburg",
+        "country": "Germany",
+    },
+    {
+        "location_id": 4,
+        "location_name": "City Hotel Frankfurt",
+        "location_type": "hotel",
+        "address": "Kaiserstraße 7",
+        "city": "Frankfurt",
+        "country": "Germany",
+    },
 ])
 locations["created_at"] = START_DATE
 
@@ -97,9 +125,21 @@ suppliers = pd.DataFrame({
 #  3. ITEM_CATEGORIES  (3 rows)
 # ═════════════════════════════════════════════════════════════
 item_categories = pd.DataFrame([
-    {"category_id": 1, "category_name": "Amenities",  "description": "Perlengkapan tamu: sabun, shampoo, sikat gigi, dll."},
-    {"category_id": 2, "category_name": "Chemicals",  "description": "Bahan kimia: disinfektan, pembersih lantai, dll."},
-    {"category_id": 3, "category_name": "Minibar",    "description": "Produk minibar: snack, minuman, bir, dll."},
+    {
+        "category_id": 1,
+        "category_name": "Amenities",
+        "description": "Perlengkapan tamu: sabun, shampoo, sikat gigi, dll.",
+    },
+    {
+        "category_id": 2,
+        "category_name": "Chemicals",
+        "description": "Bahan kimia: disinfektan, pembersih lantai, dll.",
+    },
+    {
+        "category_id": 3,
+        "category_name": "Minibar",
+        "description": "Produk minibar: snack, minuman, bir, dll.",
+    },
 ])
 
 # ═════════════════════════════════════════════════════════════
@@ -166,7 +206,7 @@ _all_raw = _amenities + _chemicals + _minibar
 items = pd.DataFrame(_all_raw, columns=_cols)
 items.insert(0, "item_id", range(1, len(items) + 1))
 items.insert(1, "category_id", [1] * 14 + [2] * 10 + [3] * 16)
-items["is_active"]  = True
+items["is_active"] = True
 items["created_at"] = START_DATE
 items["updated_at"] = START_DATE
 
@@ -245,7 +285,7 @@ _user_data = [
 
 users = pd.DataFrame(_user_data, columns=["full_name", "role", "location_id"])
 users.insert(0, "user_id", range(1, 21))
-users["is_active"]  = True
+users["is_active"] = True
 users["created_at"] = START_DATE
 
 # ═════════════════════════════════════════════════════════════
@@ -284,13 +324,13 @@ _txn_type_weights = {
     "ADJUSTMENT":      0.07,
     "SPOILAGE_DAMAGE": 0.05,
 }
-_txn_types   = list(_txn_type_weights.keys())
+_txn_types = list(_txn_type_weights.keys())
 _txn_weights = list(_txn_type_weights.values())
 
 # ── Accumulators ─────────────────────────────────────────────
 txn_rows:  list[dict] = []
 line_rows: list[dict] = []
-txn_id  = 1
+txn_id = 1
 line_id = 1
 
 # Track phantom-return transaction IDs for anomaly-1 documentation
@@ -301,9 +341,9 @@ N_NORMAL = 650
 
 for _ in range(N_NORMAL):
     txn_type = random.choices(_txn_types, weights=_txn_weights, k=1)[0]
-    loc_id   = random.choice([1, 2, 3, 4])
-    wh_id    = random.choice(_loc_warehouses[loc_id])
-    ts       = random_timestamp()
+    loc_id = random.choice([1, 2, 3, 4])
+    wh_id = random.choice(_loc_warehouses[loc_id])
+    ts = random_timestamp()
 
     # Select a user whose role matches the transaction type
     valid_roles = _role_txn_map[txn_type]
@@ -426,9 +466,9 @@ N_SPIKE = 150
 
 for _ in range(N_SPIKE):
     loc_id = random.choice([1, 2, 3, 4])
-    wh_id  = random.choice(_loc_warehouses[loc_id])
-    month  = random.randint(4, 9)
-    day    = random.randint(28, 31)
+    wh_id = random.choice(_loc_warehouses[loc_id])
+    month = random.randint(4, 9)
+    day = random.randint(28, 31)
 
     # Safely clamp to valid calendar day
     try:
@@ -448,7 +488,7 @@ for _ in range(N_SPIKE):
     user = random.choice(valid_users)
 
     dept = random.choice(_departments)
-    ref  = f"REQ-{ts.strftime('%Y%m')}-{random.randint(100, 999)}"
+    ref = f"REQ-{ts.strftime('%Y%m')}-{random.randint(100, 999)}"
 
     txn_rows.append({
         "txn_id":                txn_id,
@@ -466,7 +506,7 @@ for _ in range(N_SPIKE):
 
     # ── Spike lines: more items (4–10) & larger quantities (20–100)
     n_lines = random.randint(4, 10)
-    chosen  = random.sample(items["item_id"].tolist(), min(n_lines, len(items)))
+    chosen = random.sample(items["item_id"].tolist(), min(n_lines, len(items)))
 
     for iid in chosen:
         row = items.loc[items["item_id"] == iid].iloc[0]
@@ -494,7 +534,7 @@ for _ in range(N_SPIKE):
 
     txn_id += 1
 
-transactions      = pd.DataFrame(txn_rows)
+transactions = pd.DataFrame(txn_rows)
 transactions["supplier_id"] = transactions["supplier_id"].astype("Int64")
 transaction_lines = pd.DataFrame(line_rows)
 
@@ -504,11 +544,11 @@ transaction_lines = pd.DataFrame(line_rows)
 #           added to qty_on_hand — this IS the anomaly.
 # ═════════════════════════════════════════════════════════════
 _stock_rows = []
-_stock_id   = 1
+_stock_id = 1
 
 for _, wh in warehouses.iterrows():
     wh_id = wh["warehouse_id"]
-    zone  = wh["zone"]
+    zone = wh["zone"]
 
     # Each warehouse stocks items relevant to its zone
     if zone == "chemical_rack":
@@ -522,7 +562,7 @@ for _, wh in warehouses.iterrows():
         n_batches = random.choices([1, 2], weights=[0.75, 0.25], k=1)[0]
 
         for _ in range(n_batches):
-            qty      = random.randint(10, 500)
+            qty = random.randint(10, 500)
             reserved = random.randint(0, min(20, qty))
 
             exp_date = None
@@ -589,14 +629,14 @@ print(f"    {'TOTAL':<28s}  ->  {total_rows:>6,} rows")
 print()
 print("  +--- ANOMALY 1: PHANTOM RETURNS --------------------------+")
 print(f"  |  {len(phantom_return_txn_ids)} RETURN transactions with minibar items     |")
-print(f"  |  where inventory_stock qty_on_hand was NOT increased.    |")
+print("  |  where inventory_stock qty_on_hand was NOT increased.    |")
 print(f"  |  txn_ids: {phantom_return_txn_ids}  |")
 print("  +---------------------------------------------------------+")
 print()
 print("  +--- ANOMALY 2: END-OF-MONTH ISSUE SPIKE -----------------+")
 print(f"  |  {N_SPIKE} extra ISSUE transactions forced to dates 28-31.  |")
-print(f"  |  Quantities 20-100 (vs normal 5-50).                    |")
-print(f"  |  Simulates departmental hoarding at month-end.          |")
+print("  |  Quantities 20-100 (vs normal 5-50).                    |")
+print("  |  Simulates departmental hoarding at month-end.          |")
 print("  +---------------------------------------------------------+")
 print()
 print(f"  All files saved to: {os.path.abspath(OUTPUT_DIR)}")

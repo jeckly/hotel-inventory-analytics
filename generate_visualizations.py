@@ -38,7 +38,7 @@ print("Generating Hoarding Spike Analysis chart (English)...")
 
 # Query 1A: Daily timeline of ISSUE quantities
 q_daily = """
-SELECT 
+SELECT
     EXTRACT(DAY FROM t.txn_date)::INT AS day_of_month,
     SUM(tl.quantity) AS total_qty,
     COUNT(DISTINCT t.txn_id) AS total_txns
@@ -52,7 +52,7 @@ df_daily = pd.read_sql(q_daily, conn)
 
 # Query 1B: Department breakdown at month-end
 q_dept = """
-SELECT 
+SELECT
     t.department_requestor,
     SUM(tl.quantity) AS total_qty_month_end,
     ROUND(SUM(tl.quantity * tl.unit_price), 2) AS total_cost_eur
@@ -111,7 +111,7 @@ print("Generating Minibar Audit Analysis chart (English)...")
 phantom_txn_ids = (19, 110, 207, 256, 303, 390, 400, 473, 532, 541, 591)
 
 q_minibar = f"""
-SELECT 
+SELECT
     t.txn_id,
     l.location_name,
     i.item_name,
@@ -163,7 +163,10 @@ sns.barplot(
     edgecolor="black",
     legend=False
 )
-ax4.set_title("Estimated Financial Loss from Phantom Returns by Property (€ EUR)\nLogged as Returned but Missing in Warehouse")
+ax4.set_title(
+    "Estimated Financial Loss from Phantom Returns by Property (€ EUR)\n"
+    "Logged as Returned but Missing in Warehouse"
+)
 ax4.set_xlabel("Facility / Property Location")
 ax4.set_ylabel("Total Financial Loss (€ EUR)")
 

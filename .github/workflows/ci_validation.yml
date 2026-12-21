@@ -27,32 +27,11 @@ jobs:
 
       - name: Python syntax compilation check (py_compile)
         run: |
-          python -m py_compile \
-            06_export_excel.py \
-            app_dashboard.py \
-            analytics/alert_dispatcher.py \
-            analytics/etl_validator.py \
-            analytics/executive_qa.py \
-            analytics/forensic_math.py \
-            analytics/gl_exporter.py \
-            analytics/memo_generator.py \
-            analytics/pitch_deck_generator.py \
-            api/main.py \
-            cli.py \
-            scripts/benchmark_queries.py \
-            generate_mock_data.py \
-            generate_visualizations.py \
-            setup_and_import_postgres.py \
-            tests/test_database_automation.py \
-            tests/test_v4_enterprise.py \
-            tests/test_v41_executive.py \
-            tests/test_v42_workflow.py \
-            tests/test_v43_accounting_close.py
+          python -m py_compile $(git ls-files '*.py')
 
       - name: Python lint check with flake8 (.flake8 max-line-length=120)
         run: |
-          flake8 06_export_excel.py app_dashboard.py cli.py analytics/ api/ scripts/ tests/ \
-            --count --show-source --statistics
+          flake8 . --count --show-source --statistics
 
       - name: Verify SQL scripts structure and completeness
         run: |
@@ -88,6 +67,8 @@ jobs:
   postgres-integration-suite:
     name: PostgreSQL 15 End-to-End Ledger, API & Unit Test Suite
     runs-on: ubuntu-latest
+    env:
+      AUDIT_API_KEY: ci-test-only-key
 
     services:
       postgres:
