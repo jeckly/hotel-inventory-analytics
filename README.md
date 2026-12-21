@@ -395,7 +395,10 @@ Executed across **2,471** `ISSUE` / `RETURN` transaction lines (`2,408` Benford 
 - **Modified Z-Score (`|M_i| > 3.5`)**: Detected **71 statistical outlier lines (2.87%)** resistant to extreme-spike mean distortion, peaking at **`|M_i| = 40.47`** (`Engineering` requisitioning 88 units of `MNB-011 Gummy Bears`).
 
 ### 3. Production FastAPI REST Microservice (`api/main.py`)
-Secured with `X-API-Key` header authentication (`AUDIT_API_KEY`, default `hotel-audit-dev-key-2026`) and Pydantic response schemas:
+Secured with `X-API-Key` header authentication. Set `AUDIT_API_KEY` in `.env`;
+protected routes return HTTP `503` if the server key is missing or blank, `401` for a missing or
+incorrect header, and `200` only for the configured key. This v4.3.1 hardening setup uses no
+production fallback key. Pydantic response schemas remain enabled:
 
 | Method & Endpoint | Auth | Data Source / Execution | Purpose |
 |---|:---:|---|---|
@@ -554,6 +557,8 @@ Prerequisites: **Docker Desktop / Docker Engine** with Compose v2.
 ```bash
 git clone https://github.com/jeckly/hotel-inventory-analytics.git
 cd hotel-inventory-analytics
+cp .env.example .env
+# Set a strong, unique AUDIT_API_KEY in .env before starting services.
 docker-compose up --build -d
 ```
 On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.3 triggers, stored procedures, cryptographic ledger, indexes, RBAC roles, alert outbox, procurement forensics, case management, and accounting period locks (`04`–`14`).
