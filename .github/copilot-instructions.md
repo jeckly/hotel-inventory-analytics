@@ -2,7 +2,7 @@
 
 ## Project and runtime
 
-- This is the hotel inventory analytics project, currently identified as version 4.3.0.
+- This is the hotel inventory analytics project, currently identified as version 4.3.2.
 - Core entry points are `cli.py`, `app_dashboard.py`, and `api/main.py`.
 - PostgreSQL is the database: the CLI, API, and dashboard default to `inventory_db` on `localhost:5432`.
 - Keep the implementation lightweight and local/offline-capable. Prefer the existing Python dependencies and avoid adding large or cloud-only packages.
@@ -15,7 +15,7 @@
 - `api/main.py` declares 13 FastAPI route handlers in the current repository.
 - `app_dashboard.py` declares 9 Streamlit tabs.
 - There are 14 `.sql` files in the current repository: the numbered modules plus `schema_ddl.sql`, `import_csv.sql`, and `docker/02_docker_import_csv.sql`.
-- `tests/` contains five `test_*.py` modules.
+- `tests/` contains seven `test_*.py` modules; use discovery rather than a fixed test count.
 
 ## Database and security invariants
 
@@ -30,11 +30,13 @@
 After Python code edits, run:
 
 ```bash
-flake8
+flake8 .
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Use targeted tests for focused changes when possible, but preserve the repository's documented full unittest command.
+Use `python scripts/release_check.py` for the unified release gate, with
+`--with-temp-db` to replay the Compose bootstrap in an isolated disposable database.
+Use targeted tests for focused changes when possible, but preserve the full unittest command.
 
 ## Local and generated files
 

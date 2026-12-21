@@ -4,10 +4,10 @@
 [![Database: PostgreSQL 16](https://img.shields.io/badge/Database-PostgreSQL_16-336791?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Python: 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Dashboard: Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![FastAPI: 0.165](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](api/main.py)
+[![FastAPI: 0.165.0](https://img.shields.io/badge/API-FastAPI_0.165.0-009688?logo=fastapi&logoColor=white)](api/main.py)
 [![Docker: Ready](https://img.shields.io/badge/Docker-Compose_Ready-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
-[![Version: 4.3](https://img.shields.io/badge/Version-4.3_USALI_Fiscal_Close_%26_Double--Entry_GL-8A2BE2?logo=git&logoColor=white)]()
-[![Status: Production Ready](https://img.shields.io/badge/Status-Production_Ready-success)]()
+[![Version: 4.3.2](https://img.shields.io/badge/Version-4.3.2_Release_Hardening-8A2BE2?logo=git&logoColor=white)]()
+[![Status: Release Review](https://img.shields.io/badge/Status-Release_Review-blue)]()
 
 ---
 
@@ -15,12 +15,21 @@
 
 | Stakeholder Question | Business Answer Verified by Live System |
 |---|---|
-| **How much cash is leaking?** | **€72,067.03** flagged across **1,036 verified incidents** (6 months): €70,906.73 month-end hoarding, €905.90 minibar phantom returns, €254.40 stock-opname shrinkage — plus **€1,235.45** estimated inbound procurement overpayment across **11 flagged POs** (**€73,302.48** combined exposure benchmarked across 4 properties in `v_property_benchmark_scorecard`). |
+| **How much cash is leaking?** | **€72,067.03** estimated outbound inventory exposure, plus **€1,235.45** inbound procurement overpayment (**€73,302.48** combined Procure-to-Consume exposure across 4 properties). The SHA-256 chain currently verifies **1,036 audit-log rows**; this is a row count, not an incident count. |
 | **How much money is recovered & booked to GL?** | `v_case_resolution_summary` tracks **16 high/critical audit cases** (**€1,595.00** exposure) with **€478.50 recovered** (**80.02%** recovery rate on closed `RECOVERED` cases), automatically exported as balanced USALI double-entry journals (`GL-AUDIT-2026-11`: **24 lines**, **Total Debit €3,999.83 == Total Credit €3,999.83**). |
-| **What is the Annual ROI?** | Default CFO policy targets (**80%** hoarding cut + **100%** phantom return elimination + **50%** excess working capital release + **15%** holding-cost avoidance) project **€117,103.38** annual OpEx savings, **€12,272.05** cash released, and **€129,375.43** total Year-1 cash impact (**€363,582.18** over 3 years). |
+| **What is the Annual ROI?** | The current modeled scenario assumes (**80%** hoarding cut + **100%** phantom-return elimination + **50%** excess working-capital release + **15%** holding-cost avoidance): **€115,516.97** annual recurring OpEx savings, **€14,402.17** one-time cash release, and **€132,079.47** modeled Year-1 cash impact (**€360,953.08** over 3 years using recurring savings plus one-time cash release). These are simulated, not booked savings. |
 | **Who requires HRD review?** | **4 `CRITICAL_WATCHLIST` staff** (`Claudia Zimmermann` 100.0, `Petra Schreiber` 97.5, `Dirk Schwarz` 70.0, `Monika Lehmann` 70.0) linked to concrete invoice & SHA-256 log evidence in [the Big-4 Investigation Dossier](reports/Executive_Audit_Investigation_Memo.md) and [the 8-Slide Board Pitch Deck](reports/Executive_Board_Presentation.html). |
 | **Can an insider backdate or erase logs?** | **No.** `trg_00_enforce_fiscal_period_lock` blocks any backdated transaction in `CLOSED` periods (`2026-04`..`2026-07`) with `ACCOUNTING PERIOD LOCK`, `trg_audit_period_status_change` logs re-open attempts as `CRITICAL`, `10_rbac_security.sql` revokes `UPDATE/DELETE` (`16/16` compliant), `trg_prevent_audit_tampering` guards `audit_logs`, and `fn_verify_audit_chain()` verifies unbroken SHA-256 links. |
 | **Where should non-technical users start?** | Launch `streamlit run app_dashboard.py` — opens directly on **"👔 Executive & HRD Overview (Start Here)"**, **"📒 GL Close, Period Lock & Property Benchmark (v4.3)"**, and **"⚖️ Case Recovery & Procurement Forensics (v4.2)"**, or run `python cli.py status` from the terminal. |
+
+### v4.3.2 reviewer artifacts and verified repository facts
+
+- **Current release:** `v4.3.2`; **13 FastAPI operations**, **9 Streamlit tabs**, **14 SQL files** (13 Docker init SQL mounts), **7 unittest modules**, and **36 test cases**.
+- **[Live architecture and data model](docs/ARCHITECTURE_AND_DATA_MODEL.md)** — generated from PostgreSQL catalogs, active triggers, and the live governance view.
+- **[STAR case study](docs/CASE_STUDY_STAR.md)** — current database metrics and clearly labeled modeled results.
+- **[Interview Q&A](docs/INTERVIEW_QA.md)** — technical design choices and known limitations.
+- **[OpenAPI snapshot](docs/openapi_v4.3.json)** — schema exported without starting FastAPI.
+- Run `python scripts/release_check.py` for the unified hygiene and integrity gate. Add `--with-temp-db` to request a clean-room Compose SQL replay in a disposable database.
 
 ---
 
@@ -397,7 +406,7 @@ Executed across **2,471** `ISSUE` / `RETURN` transaction lines (`2,408` Benford 
 ### 3. Production FastAPI REST Microservice (`api/main.py`)
 Secured with `X-API-Key` header authentication. Set `AUDIT_API_KEY` in `.env`;
 protected routes return HTTP `503` if the server key is missing or blank, `401` for a missing or
-incorrect header, and `200` only for the configured key. This v4.3.1 hardening setup uses no
+incorrect header, and `200` only for the configured key. This v4.3.2 hardening setup uses no
 production fallback key. Pydantic response schemas remain enabled:
 
 | Method & Endpoint | Auth | Data Source / Execution | Purpose |
@@ -463,7 +472,7 @@ Extends v4.2 into full **hospitality accounting close & multi-property financial
 - **Fan-Out-Safe Multi-Property Benchmark (`v_property_benchmark_scorecard`)**: Uses pre-aggregated CTEs per property (`Riverside Hotel München` **58.10%** Grade `B`, `Harbor Factory Hamburg` **59.46%** Grade `B`, `City Hotel Frankfurt` **60.32%** Grade `C`, `Grand Hotel Berlin` **69.10%** Grade `C`), reconciling outbound shrinkage, inbound overpayments, watchlist staff count, and cash recoveries with zero Cartesian fan-out.
 - **Idempotent USALI Double-Entry GL Sub-Ledger (`analytics/gl_exporter.py` & `gl_journal_entries`)**: Generates balanced adjustment entries (`5210`/`1310` shrinkage write-off, `1240`/`5110` internal claim receivable, `1240`/`2110` vendor overpayment AP holdback, `1010`/`1240` verified cash settlement), asserts `Total Debit == Total Credit` (**€3,999.83 == €3,999.83**, **24 lines**), and exports SAP/SunSystems-ready [`reports/GL_Audit_Adjustment_Batch.csv`](reports/GL_Audit_Adjustment_Batch.csv) + 3-sheet [`reports/GL_Audit_Adjustment_Batch.xlsx`](reports/GL_Audit_Adjustment_Batch.xlsx).
 - **Unified Enterprise CLI Orchestrator (`cli.py`)**: Provides `status [--json]`, `verify-ledger`, `export-gl`, and `generate-reports` commands completely offline.
-- **FastAPI v4.3 & Dashboard Tab 9 (`api/main.py` & `app_dashboard.py`)**: Exposes `GET /api/v1/accounting/property-benchmark`, `GET /api/v1/accounting/gl-journals`, and `GET /api/v1/accounting/periods` (`v4.3.0`), plus Streamlit tab **"📒 GL Close, Period Lock & Property Benchmark (v4.3)"** with live closed-period attack sandbox and CSV/Excel GL downloads.
+- **FastAPI v4.3.2 & Dashboard Tab 9 (`api/main.py` & `app_dashboard.py`)**: Exposes `GET /api/v1/accounting/property-benchmark`, `GET /api/v1/accounting/gl-journals`, and `GET /api/v1/accounting/periods`, plus Streamlit tab **"📒 GL Close, Period Lock & Property Benchmark (v4.3)"** with rollback-safe demo controls and CSV/Excel GL downloads.
 
 ---
 
@@ -489,13 +498,19 @@ hotel-inventory-analytics/
 ├── docker/
 │   └── 02_docker_import_csv.sql       # Containerized PostgreSQL bulk CSV seed & sequence resets
 ├── scripts/
-│   └── benchmark_queries.py           # EXPLAIN (ANALYZE, BUFFERS) Before/After Benchmark (v4.0)
+│   ├── benchmark_queries.py           # EXPLAIN (ANALYZE, BUFFERS) Before/After Benchmark (v4.0)
+│   ├── export_architecture.py         # Live PostgreSQL catalog/trigger/RBAC architecture exporter
+│   ├── export_openapi.py              # FastAPI OpenAPI snapshot exporter
+│   ├── release_check.py               # Unified lint, artifacts, links, ledger & GL gate
+│   └── verify_docker_bootstrap.py     # Static Compose and optional isolated DB bootstrap verifier
 ├── tests/
 │   ├── test_database_automation.py    # v3.0 Trigger & Stored Procedure tests (rollback isolated)
 │   ├── test_v4_enterprise.py          # v4.0 Ledger Tamper, Forensics & FastAPI tests
 │   ├── test_v41_executive.py          # v4.1 RBAC SET ROLE, Dossier, Q&A & Executive API tests
 │   ├── test_v42_workflow.py           # v4.2 Procurement, Case State Machine, ETL & API tests
-│   └── test_v43_accounting_close.py   # v4.3 Period Lock, USALI GL Balance, Benchmark, CLI & API tests
+│   ├── test_v43_accounting_close.py   # v4.3 Period Lock, USALI GL Balance, Benchmark, CLI & API tests
+│   ├── test_v43_security_hardening.py # v4.3.1 Auth, rollback, tamper, RBAC & GL checks
+│   └── test_v432_release_readiness.py # v4.3.2 Static release hygiene tests
 │
 ├── .flake8                            # Shared CI linter configuration (max-line-length = 120)
 ├── cli.py                             # Unified Enterprise CLI Orchestrator (v4.3)
@@ -521,6 +536,12 @@ hotel-inventory-analytics/
 ├── Dockerfile                         # Lightweight Python 3.11-slim container (API & Dashboard)
 ├── docker-compose.yml                 # One-command Postgres 15 + FastAPI + Streamlit stack
 ├── requirements.txt                   # Lightweight CPU-only dependencies
+├── .env.example                       # Placeholder-only local configuration template
+├── docs/
+│   ├── ARCHITECTURE_AND_DATA_MODEL.md # Live PostgreSQL ERD, triggers & governance view
+│   ├── CASE_STUDY_STAR.md             # Live-metric STAR reviewer case study
+│   ├── INTERVIEW_QA.md                # Technical reviewer/interview preparation
+│   └── openapi_v4.3.json              # Generated 13-operation OpenAPI snapshot
 │
 ├── mock_data/                         # 10 Normalized CSV Datasets
 │   ├── 01_locations.csv
@@ -561,7 +582,7 @@ cp .env.example .env
 # Set a strong, unique AUDIT_API_KEY in .env before starting services.
 docker-compose up --build -d
 ```
-On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes `schema_ddl.sql`, imports all CSV datasets (`docker/02_docker_import_csv.sql`), and installs all v2.0–v4.3 triggers, stored procedures, cryptographic ledger, indexes, RBAC roles, alert outbox, procurement forensics, case management, and accounting period locks (`04`–`14`).
+On first boot, PostgreSQL (`postgres:15-alpine`) automatically executes the 13 numbered init SQL targets in `docker-compose.yml`, imports CSVs from the mounted `mock_data/` directory, and installs all v2.0–v4.3 triggers, stored procedures, cryptographic ledger, indexes, RBAC roles, alert outbox, procurement forensics, case management, and accounting period locks (`04`–`14`). The API container overrides the Dockerfile's Streamlit healthcheck with its own `http://localhost:8000/health` check.
 - **Streamlit Dashboard (starts on Executive & HRD Overview)**: **`http://localhost:8501`**
 - **FastAPI Docs (Swagger UI)**: **`http://localhost:8000/docs`**
 
@@ -596,9 +617,12 @@ psql -U postgres -d inventory_db -f 14_period_close_gl.sql
 
 #### 3. Run Automated Tests, CLI Orchestrator, GL Export & Benchmark
 ```bash
-# Lint & execute full v3 + v4 + v4.1 + v4.2 + v4.3 test suite (24 tests, isolated via rollback)
-flake8 06_export_excel.py app_dashboard.py cli.py analytics/ api/ scripts/ tests/
-python -m unittest discover -s tests -v
+# Unified release gate (repo-wide lint, compile, artifacts, links, ledger and GL)
+python scripts/release_check.py
+# Optional clean-room bootstrap replay in disposable inventory_db_smoke_v432
+python scripts/release_check.py --with-temp-db
+# Full unittest suite (36 cases; DB-writing tests roll back)
+python -m unittest discover -s tests -p "test_*.py" -v
 
 # Unified CLI Orchestrator (Status, Chain Verification, USALI GL Export & All Reports)
 python cli.py verify-ledger
