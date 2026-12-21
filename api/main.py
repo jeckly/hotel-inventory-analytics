@@ -297,7 +297,7 @@ app = FastAPI(
         "RBAC governance, procurement anomalies, case recovery, USALI GL journals, "
         "fiscal period close locks, and multi-property benchmarks."
     ),
-    version="4.3.0",
+    version="4.3.2",
 )
 
 
@@ -312,7 +312,7 @@ def health_check():
         conn.close()
         return HealthResponse(
             status="healthy",
-            version="4.3.0",
+            version="4.3.2",
             database="connected",
             timestamp=datetime.now(timezone.utc).isoformat(),
         )

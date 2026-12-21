@@ -28,8 +28,14 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(BASE_DIR, "reports")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-# Connect to PostgreSQL
-conn = psycopg2.connect("host=localhost port=5432 dbname=inventory_db user=postgres password=postgres")
+# Connect to PostgreSQL using the shared local defaults.
+conn = psycopg2.connect(
+    host=os.getenv("PGHOST", "localhost"),
+    port=int(os.getenv("PGPORT", "5432")),
+    dbname=os.getenv("PGDATABASE", "inventory_db"),
+    user=os.getenv("PGUSER", "postgres"),
+    password=os.getenv("PGPASSWORD", "postgres"),
+)
 
 # ═════════════════════════════════════════════════════════════
 #  CHART 1: HOARDING SPIKE ANALYSIS

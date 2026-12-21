@@ -1,0 +1,1634 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hotel Inventory Audit & Forensic Analytics API",
+    "description": "Enterprise v4.3 REST API exposing cryptographic audit-chain verification, predictive staff risk scoring, Benford forensics, GM briefings, Q&A, RBAC governance, procurement anomalies, case recovery, USALI GL journals, fiscal period close locks, and multi-property benchmarks.",
+    "version": "4.3.2"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Health Check",
+        "description": "Public health check verifying PostgreSQL availability.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit/verify-chain": {
+      "get": {
+        "tags": [
+          "Cryptographic Ledger"
+        ],
+        "summary": "Verify Audit Chain",
+        "description": "Execute SHA-256 hash chain verification on audit_logs via fn_verify_audit_chain().",
+        "operationId": "verify_audit_chain_api_v1_audit_verify_chain_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChainVerificationResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/risk/staff": {
+      "get": {
+        "tags": [
+          "Risk Analytics"
+        ],
+        "summary": "Get Staff Risk",
+        "description": "Fetch staff & department risk scores from v_department_staff_risk.",
+        "operationId": "get_staff_risk_api_v1_risk_staff_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter: CRITICAL_WATCHLIST, HIGH_RISK, or NORMAL",
+              "title": "Category"
+            },
+            "description": "Optional filter: CRITICAL_WATCHLIST, HIGH_RISK, or NORMAL"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffRiskListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forensics/benford": {
+      "get": {
+        "tags": [
+          "Statistical Forensics"
+        ],
+        "summary": "Get Benford Forensics",
+        "description": "Run live Benford's Law & Chi-Square forensic diagnostics on operational transactions.",
+        "operationId": "get_benford_forensics_api_v1_forensics_benford_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenfordForensicsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/alerts/morning-briefing": {
+      "get": {
+        "tags": [
+          "Executive Briefing"
+        ],
+        "summary": "Get Morning Briefing",
+        "description": "Return live Daily Morning GM & Finance Controller Briefing.",
+        "operationId": "get_morning_briefing_api_v1_alerts_morning_briefing_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "persist",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Set true to also queue generated GM/Slack digest into alert_outbox.",
+              "default": false,
+              "title": "Persist"
+            },
+            "description": "Set true to also queue generated GM/Slack digest into alert_outbox."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MorningBriefingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/executive/ask": {
+      "get": {
+        "tags": [
+          "Executive Q&A"
+        ],
+        "summary": "Ask Executive Assistant",
+        "description": "Translate a plain-English executive question into live SQL results.",
+        "operationId": "ask_executive_assistant_api_v1_executive_ask_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "description": "Plain-English question for the audit ledger (e.g. 'How much money is leaking?')",
+              "title": "Q"
+            },
+            "description": "Plain-English question for the audit ledger (e.g. 'How much money is leaking?')"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecutiveQAResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance/rbac": {
+      "get": {
+        "tags": [
+          "Security & Governance"
+        ],
+        "summary": "Get Rbac Governance Status",
+        "description": "Return PostgreSQL Segregation of Duties compliance matrix from v_security_governance_status.",
+        "operationId": "get_rbac_governance_status_api_v1_governance_rbac_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBACGovernanceResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/procurement/anomalies": {
+      "get": {
+        "tags": [
+          "Procurement Forensics"
+        ],
+        "summary": "Get Procurement Anomalies",
+        "description": "Return flagged inbound procurement anomalies (price creep & split-PO structuring).",
+        "operationId": "get_procurement_anomalies_api_v1_procurement_anomalies_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "risk_level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional filter: CRITICAL or HIGH",
+              "title": "Risk Level"
+            },
+            "description": "Optional filter: CRITICAL or HIGH"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcurementAnomaliesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cases/summary": {
+      "get": {
+        "tags": [
+          "Case Recovery"
+        ],
+        "summary": "Get Cases Summary",
+        "description": "Return cash recovery and case status breakdown from v_case_resolution_summary.",
+        "operationId": "get_cases_summary_api_v1_cases_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseSummaryResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/cases/resolve": {
+      "post": {
+        "tags": [
+          "Case Recovery"
+        ],
+        "summary": "Resolve Audit Case",
+        "description": "Upsert an audit case resolution and record immutable state-machine transition.",
+        "operationId": "resolve_audit_case_api_v1_cases_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseResolveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/accounting/property-benchmark": {
+      "get": {
+        "tags": [
+          "USALI Accounting & Benchmark"
+        ],
+        "summary": "Get Property Benchmark",
+        "description": "Return multi-property leakage & governance scorecard from v_property_benchmark_scorecard.",
+        "operationId": "get_property_benchmark_api_v1_accounting_property_benchmark_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropertyBenchmarkResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/accounting/gl-journals": {
+      "get": {
+        "tags": [
+          "USALI Accounting & Benchmark"
+        ],
+        "summary": "Get Gl Journals",
+        "description": "Return USALI double-entry GL journal lines with live Trial Balance verification.",
+        "operationId": "get_gl_journals_api_v1_accounting_gl_journals_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "batch_ref",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "GL batch reference to inspect (default GL-AUDIT-2026-11).",
+              "default": "GL-AUDIT-2026-11",
+              "title": "Batch Ref"
+            },
+            "description": "GL batch reference to inspect (default GL-AUDIT-2026-11)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GLJournalListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/accounting/periods": {
+      "get": {
+        "tags": [
+          "USALI Accounting & Benchmark"
+        ],
+        "summary": "Get Accounting Periods",
+        "description": "Return fiscal period lock status from accounting_periods.",
+        "operationId": "get_accounting_periods_api_v1_accounting_periods_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingPeriodsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountingPeriodRecord": {
+        "properties": {
+          "period_id": {
+            "type": "integer",
+            "title": "Period Id"
+          },
+          "period_code": {
+            "type": "string",
+            "title": "Period Code"
+          },
+          "period_start": {
+            "type": "string",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "title": "Period End"
+          },
+          "period_status": {
+            "type": "string",
+            "title": "Period Status"
+          },
+          "closed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_id",
+          "period_code",
+          "period_start",
+          "period_end",
+          "period_status",
+          "closed_by",
+          "closed_at"
+        ],
+        "title": "AccountingPeriodRecord"
+      },
+      "AccountingPeriodsResponse": {
+        "properties": {
+          "closed_count": {
+            "type": "integer",
+            "title": "Closed Count"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/AccountingPeriodRecord"
+            },
+            "type": "array",
+            "title": "Periods"
+          }
+        },
+        "type": "object",
+        "required": [
+          "closed_count",
+          "open_count",
+          "total_count",
+          "periods"
+        ],
+        "title": "AccountingPeriodsResponse"
+      },
+      "BenfordDigitStat": {
+        "properties": {
+          "digit": {
+            "type": "integer",
+            "title": "Digit"
+          },
+          "observed_count": {
+            "type": "integer",
+            "title": "Observed Count"
+          },
+          "expected_count": {
+            "type": "number",
+            "title": "Expected Count"
+          },
+          "observed_pct": {
+            "type": "number",
+            "title": "Observed Pct"
+          },
+          "expected_pct": {
+            "type": "number",
+            "title": "Expected Pct"
+          },
+          "deviation_pct_pts": {
+            "type": "number",
+            "title": "Deviation Pct Pts"
+          },
+          "chi_square_component": {
+            "type": "number",
+            "title": "Chi Square Component"
+          }
+        },
+        "type": "object",
+        "required": [
+          "digit",
+          "observed_count",
+          "expected_count",
+          "observed_pct",
+          "expected_pct",
+          "deviation_pct_pts",
+          "chi_square_component"
+        ],
+        "title": "BenfordDigitStat"
+      },
+      "BenfordDistributionModel": {
+        "properties": {
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "chi_square": {
+            "type": "number",
+            "title": "Chi Square"
+          },
+          "chi_square_critical_95": {
+            "type": "number",
+            "title": "Chi Square Critical 95"
+          },
+          "benford_mad": {
+            "type": "number",
+            "title": "Benford Mad"
+          },
+          "nigrini_band": {
+            "type": "string",
+            "title": "Nigrini Band"
+          },
+          "conformity_status": {
+            "type": "string",
+            "title": "Conformity Status"
+          },
+          "digits": {
+            "items": {
+              "$ref": "#/components/schemas/BenfordDigitStat"
+            },
+            "type": "array",
+            "title": "Digits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_size",
+          "chi_square",
+          "chi_square_critical_95",
+          "benford_mad",
+          "nigrini_band",
+          "conformity_status",
+          "digits"
+        ],
+        "title": "BenfordDistributionModel"
+      },
+      "BenfordForensicsResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "total_lines_analyzed": {
+            "type": "integer",
+            "title": "Total Lines Analyzed"
+          },
+          "monetary_eur_analysis": {
+            "$ref": "#/components/schemas/BenfordDistributionModel"
+          },
+          "quantity_analysis": {
+            "$ref": "#/components/schemas/BenfordDistributionModel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "total_lines_analyzed",
+          "monetary_eur_analysis",
+          "quantity_analysis"
+        ],
+        "title": "BenfordForensicsResponse"
+      },
+      "CaseResolveRequest": {
+        "properties": {
+          "log_id": {
+            "type": "integer",
+            "title": "Log Id"
+          },
+          "assigned_auditor": {
+            "type": "string",
+            "title": "Assigned Auditor"
+          },
+          "case_status": {
+            "type": "string",
+            "title": "Case Status"
+          },
+          "hr_action_taken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hr Action Taken"
+          },
+          "recovered_amount_eur": {
+            "type": "number",
+            "title": "Recovered Amount Eur",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "log_id",
+          "assigned_auditor",
+          "case_status"
+        ],
+        "title": "CaseResolveRequest"
+      },
+      "CaseResolveResponse": {
+        "properties": {
+          "case_id": {
+            "type": "integer",
+            "title": "Case Id"
+          },
+          "log_id": {
+            "type": "integer",
+            "title": "Log Id"
+          },
+          "assigned_auditor": {
+            "type": "string",
+            "title": "Assigned Auditor"
+          },
+          "case_status": {
+            "type": "string",
+            "title": "Case Status"
+          },
+          "hr_action_taken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hr Action Taken"
+          },
+          "recovered_amount_eur": {
+            "type": "number",
+            "title": "Recovered Amount Eur"
+          },
+          "resolution_history": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Resolution History"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "log_id",
+          "assigned_auditor",
+          "case_status",
+          "hr_action_taken",
+          "recovered_amount_eur",
+          "resolution_history",
+          "updated_at"
+        ],
+        "title": "CaseResolveResponse"
+      },
+      "CaseSummaryItem": {
+        "properties": {
+          "case_status": {
+            "type": "string",
+            "title": "Case Status"
+          },
+          "total_cases": {
+            "type": "integer",
+            "title": "Total Cases"
+          },
+          "total_exposure_eur": {
+            "type": "number",
+            "title": "Total Exposure Eur"
+          },
+          "total_recovered_eur": {
+            "type": "number",
+            "title": "Total Recovered Eur"
+          },
+          "recovery_rate_pct": {
+            "type": "number",
+            "title": "Recovery Rate Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_status",
+          "total_cases",
+          "total_exposure_eur",
+          "total_recovered_eur",
+          "recovery_rate_pct"
+        ],
+        "title": "CaseSummaryItem"
+      },
+      "CaseSummaryResponse": {
+        "properties": {
+          "total_cases": {
+            "type": "integer",
+            "title": "Total Cases"
+          },
+          "total_exposure_eur": {
+            "type": "number",
+            "title": "Total Exposure Eur"
+          },
+          "total_recovered_eur": {
+            "type": "number",
+            "title": "Total Recovered Eur"
+          },
+          "overall_recovery_rate_pct": {
+            "type": "number",
+            "title": "Overall Recovery Rate Pct"
+          },
+          "breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/CaseSummaryItem"
+            },
+            "type": "array",
+            "title": "Breakdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_cases",
+          "total_exposure_eur",
+          "total_recovered_eur",
+          "overall_recovery_rate_pct",
+          "breakdown"
+        ],
+        "title": "CaseSummaryResponse"
+      },
+      "ChainVerificationResponse": {
+        "properties": {
+          "is_valid": {
+            "type": "boolean",
+            "title": "Is Valid"
+          },
+          "total_checked": {
+            "type": "integer",
+            "title": "Total Checked"
+          },
+          "broken_at_log_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broken At Log Id"
+          },
+          "verification_message": {
+            "type": "string",
+            "title": "Verification Message"
+          },
+          "checked_at": {
+            "type": "string",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_valid",
+          "total_checked",
+          "broken_at_log_id",
+          "verification_message",
+          "checked_at"
+        ],
+        "title": "ChainVerificationResponse"
+      },
+      "ExecutiveQAResponse": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "intent": {
+            "type": "string",
+            "title": "Intent"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "evidence_table": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Evidence Table"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "intent",
+          "answer",
+          "evidence_table"
+        ],
+        "title": "ExecutiveQAResponse"
+      },
+      "GLJournalEntryRecord": {
+        "properties": {
+          "journal_id": {
+            "type": "integer",
+            "title": "Journal Id"
+          },
+          "batch_ref": {
+            "type": "string",
+            "title": "Batch Ref"
+          },
+          "posting_date": {
+            "type": "string",
+            "title": "Posting Date"
+          },
+          "period_code": {
+            "type": "string",
+            "title": "Period Code"
+          },
+          "property_location": {
+            "type": "string",
+            "title": "Property Location"
+          },
+          "account_code": {
+            "type": "string",
+            "title": "Account Code"
+          },
+          "account_name": {
+            "type": "string",
+            "title": "Account Name"
+          },
+          "debit_eur": {
+            "type": "number",
+            "title": "Debit Eur"
+          },
+          "credit_eur": {
+            "type": "number",
+            "title": "Credit Eur"
+          },
+          "source_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Reference"
+          },
+          "narration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Narration"
+          }
+        },
+        "type": "object",
+        "required": [
+          "journal_id",
+          "batch_ref",
+          "posting_date",
+          "period_code",
+          "property_location",
+          "account_code",
+          "account_name",
+          "debit_eur",
+          "credit_eur",
+          "source_reference",
+          "narration"
+        ],
+        "title": "GLJournalEntryRecord"
+      },
+      "GLJournalListResponse": {
+        "properties": {
+          "batch_ref": {
+            "type": "string",
+            "title": "Batch Ref"
+          },
+          "line_count": {
+            "type": "integer",
+            "title": "Line Count"
+          },
+          "total_debit_eur": {
+            "type": "number",
+            "title": "Total Debit Eur"
+          },
+          "total_credit_eur": {
+            "type": "number",
+            "title": "Total Credit Eur"
+          },
+          "is_balanced": {
+            "type": "boolean",
+            "title": "Is Balanced"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/GLJournalEntryRecord"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "batch_ref",
+          "line_count",
+          "total_debit_eur",
+          "total_credit_eur",
+          "is_balanced",
+          "entries"
+        ],
+        "title": "GLJournalListResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "database": {
+            "type": "string",
+            "title": "Database"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "database",
+          "timestamp"
+        ],
+        "title": "HealthResponse"
+      },
+      "MorningBriefingResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "ledger_status": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Ledger Status"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metrics"
+          },
+          "urgent_reorders": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Urgent Reorders"
+          },
+          "critical_watchlist": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Critical Watchlist"
+          },
+          "email_gm_digest": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Email Gm Digest"
+          },
+          "slack_finance_digest": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Slack Finance Digest"
+          },
+          "persisted_alert_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Persisted Alert Ids"
+          },
+          "recent_outbox": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Recent Outbox"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "ledger_status",
+          "metrics",
+          "urgent_reorders",
+          "critical_watchlist",
+          "email_gm_digest",
+          "slack_finance_digest",
+          "persisted_alert_ids",
+          "recent_outbox"
+        ],
+        "title": "MorningBriefingResponse"
+      },
+      "ProcurementAnomaliesResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "total_estimated_overpayment_eur": {
+            "type": "number",
+            "title": "Total Estimated Overpayment Eur"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/ProcurementAnomalyRecord"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "total_estimated_overpayment_eur",
+          "records"
+        ],
+        "title": "ProcurementAnomaliesResponse"
+      },
+      "ProcurementAnomalyRecord": {
+        "properties": {
+          "line_id": {
+            "type": "integer",
+            "title": "Line Id"
+          },
+          "txn_id": {
+            "type": "integer",
+            "title": "Txn Id"
+          },
+          "reference_no": {
+            "type": "string",
+            "title": "Reference No"
+          },
+          "txn_date": {
+            "type": "string",
+            "title": "Txn Date"
+          },
+          "buyer_name": {
+            "type": "string",
+            "title": "Buyer Name"
+          },
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "item_name": {
+            "type": "string",
+            "title": "Item Name"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "unit_price": {
+            "type": "number",
+            "title": "Unit Price"
+          },
+          "median_unit_price": {
+            "type": "number",
+            "title": "Median Unit Price"
+          },
+          "price_deviation_pct": {
+            "type": "number",
+            "title": "Price Deviation Pct"
+          },
+          "daily_voucher_count": {
+            "type": "integer",
+            "title": "Daily Voucher Count"
+          },
+          "daily_total_eur": {
+            "type": "number",
+            "title": "Daily Total Eur"
+          },
+          "estimated_overpayment_eur": {
+            "type": "number",
+            "title": "Estimated Overpayment Eur"
+          },
+          "anomaly_category": {
+            "type": "string",
+            "title": "Anomaly Category"
+          },
+          "procurement_risk_level": {
+            "type": "string",
+            "title": "Procurement Risk Level"
+          },
+          "has_3way_match_variance": {
+            "type": "boolean",
+            "title": "Has 3Way Match Variance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "line_id",
+          "txn_id",
+          "reference_no",
+          "txn_date",
+          "buyer_name",
+          "item_id",
+          "item_name",
+          "quantity",
+          "unit_price",
+          "median_unit_price",
+          "price_deviation_pct",
+          "daily_voucher_count",
+          "daily_total_eur",
+          "estimated_overpayment_eur",
+          "anomaly_category",
+          "procurement_risk_level",
+          "has_3way_match_variance"
+        ],
+        "title": "ProcurementAnomalyRecord"
+      },
+      "PropertyBenchmarkRecord": {
+        "properties": {
+          "property_location": {
+            "type": "string",
+            "title": "Property Location"
+          },
+          "total_issued_eur": {
+            "type": "number",
+            "title": "Total Issued Eur"
+          },
+          "outbound_leakage_eur": {
+            "type": "number",
+            "title": "Outbound Leakage Eur"
+          },
+          "inbound_overpayment_eur": {
+            "type": "number",
+            "title": "Inbound Overpayment Eur"
+          },
+          "total_leakage_eur": {
+            "type": "number",
+            "title": "Total Leakage Eur"
+          },
+          "leakage_rate_pct": {
+            "type": "number",
+            "title": "Leakage Rate Pct"
+          },
+          "critical_staff_count": {
+            "type": "integer",
+            "title": "Critical Staff Count"
+          },
+          "recovered_eur": {
+            "type": "number",
+            "title": "Recovered Eur"
+          },
+          "governance_grade": {
+            "type": "string",
+            "title": "Governance Grade"
+          }
+        },
+        "type": "object",
+        "required": [
+          "property_location",
+          "total_issued_eur",
+          "outbound_leakage_eur",
+          "inbound_overpayment_eur",
+          "total_leakage_eur",
+          "leakage_rate_pct",
+          "critical_staff_count",
+          "recovered_eur",
+          "governance_grade"
+        ],
+        "title": "PropertyBenchmarkRecord"
+      },
+      "PropertyBenchmarkResponse": {
+        "properties": {
+          "property_count": {
+            "type": "integer",
+            "title": "Property Count"
+          },
+          "total_leakage_eur": {
+            "type": "number",
+            "title": "Total Leakage Eur"
+          },
+          "total_recovered_eur": {
+            "type": "number",
+            "title": "Total Recovered Eur"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/PropertyBenchmarkRecord"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "property_count",
+          "total_leakage_eur",
+          "total_recovered_eur",
+          "records"
+        ],
+        "title": "PropertyBenchmarkResponse"
+      },
+      "RBACGovernanceResponse": {
+        "properties": {
+          "total_checks": {
+            "type": "integer",
+            "title": "Total Checks"
+          },
+          "compliant_checks": {
+            "type": "integer",
+            "title": "Compliant Checks"
+          },
+          "overall_compliant": {
+            "type": "boolean",
+            "title": "Overall Compliant"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RBACRuleStatus"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_checks",
+          "compliant_checks",
+          "overall_compliant",
+          "records"
+        ],
+        "title": "RBACGovernanceResponse"
+      },
+      "RBACRuleStatus": {
+        "properties": {
+          "role_name": {
+            "type": "string",
+            "title": "Role Name"
+          },
+          "object_name": {
+            "type": "string",
+            "title": "Object Name"
+          },
+          "object_type": {
+            "type": "string",
+            "title": "Object Type"
+          },
+          "can_select": {
+            "type": "boolean",
+            "title": "Can Select"
+          },
+          "can_insert": {
+            "type": "boolean",
+            "title": "Can Insert"
+          },
+          "can_update": {
+            "type": "boolean",
+            "title": "Can Update"
+          },
+          "can_delete": {
+            "type": "boolean",
+            "title": "Can Delete"
+          },
+          "can_truncate": {
+            "type": "boolean",
+            "title": "Can Truncate"
+          },
+          "active_trigger_count": {
+            "type": "integer",
+            "title": "Active Trigger Count"
+          },
+          "active_protection_triggers": {
+            "type": "string",
+            "title": "Active Protection Triggers"
+          },
+          "sod_compliance_status": {
+            "type": "string",
+            "title": "Sod Compliance Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role_name",
+          "object_name",
+          "object_type",
+          "can_select",
+          "can_insert",
+          "can_update",
+          "can_delete",
+          "can_truncate",
+          "active_trigger_count",
+          "active_protection_triggers",
+          "sod_compliance_status"
+        ],
+        "title": "RBACRuleStatus"
+      },
+      "StaffRiskListResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "category_filter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Filter"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/StaffRiskRecord"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "category_filter",
+          "records"
+        ],
+        "title": "StaffRiskListResponse"
+      },
+      "StaffRiskRecord": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "staff_name": {
+            "type": "string",
+            "title": "Staff Name"
+          },
+          "staff_role": {
+            "type": "string",
+            "title": "Staff Role"
+          },
+          "property_location": {
+            "type": "string",
+            "title": "Property Location"
+          },
+          "departments_involved": {
+            "type": "string",
+            "title": "Departments Involved"
+          },
+          "phantom_return_incidents": {
+            "type": "integer",
+            "title": "Phantom Return Incidents"
+          },
+          "hoarding_alert_incidents": {
+            "type": "integer",
+            "title": "Hoarding Alert Incidents"
+          },
+          "total_anomaly_incidents": {
+            "type": "integer",
+            "title": "Total Anomaly Incidents"
+          },
+          "total_discrepancy_units": {
+            "type": "number",
+            "title": "Total Discrepancy Units"
+          },
+          "total_financial_loss_eur": {
+            "type": "number",
+            "title": "Total Financial Loss Eur"
+          },
+          "risk_score": {
+            "type": "number",
+            "title": "Risk Score"
+          },
+          "risk_category": {
+            "type": "string",
+            "title": "Risk Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "staff_name",
+          "staff_role",
+          "property_location",
+          "departments_involved",
+          "phantom_return_incidents",
+          "hoarding_alert_incidents",
+          "total_anomaly_incidents",
+          "total_discrepancy_units",
+          "total_financial_loss_eur",
+          "risk_score",
+          "risk_category"
+        ],
+        "title": "StaffRiskRecord"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    }
+  }
+}

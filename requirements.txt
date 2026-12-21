@@ -10,3 +10,4 @@ fastapi
 uvicorn
 httpx
 flake8
+PyYAML
