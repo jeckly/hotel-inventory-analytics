@@ -16,6 +16,7 @@ Run:
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import psycopg2
 from fastapi.testclient import TestClient
@@ -146,9 +147,16 @@ class TestFastAPIV41Executive(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.env_patch = patch.dict(
+            os.environ,
+            {"AUDIT_API_KEY": "ci-test-only-key"},
+            clear=False,
+        )
+        cls.env_patch.start()
+        cls.addClassCleanup(cls.env_patch.stop)
         cls.client = TestClient(app)
         cls.valid_headers = {
-            "X-API-Key": os.getenv("AUDIT_API_KEY", "hotel-audit-dev-key-2026")
+            "X-API-Key": "ci-test-only-key"
         }
 
     def test_05_v41_executive_endpoints_security_and_payloads(self):

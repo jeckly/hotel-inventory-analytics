@@ -21,6 +21,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import openpyxl
 import psycopg2
@@ -39,15 +40,6 @@ def _db_config():
         "user": os.getenv("PGUSER", "postgres"),
         "password": os.getenv("PGPASSWORD", "postgres"),
     }
-
-
-def setUpModule():
-    """Ensure gl_journal_entries has idempotent default batch seeded before API/CLI tests."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        export_gl_batch(
-            output_csv_path=os.path.join(tmpdir, "gl_setup.csv"),
-            output_xlsx_path=os.path.join(tmpdir, "gl_setup.xlsx"),
-        )
 
 
 class TestFiscalPeriodCloseLock(unittest.TestCase):
@@ -179,40 +171,47 @@ class TestUSALIGLExporter(unittest.TestCase):
 
     def test_03_gl_exporter_balanced_csv_and_excel(self):
         """export_gl_batch creates balanced journals (D == C > 0) and valid CSV/XLSX outputs."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            csv_file = os.path.join(tmpdir, "GL_Batch.csv")
-            xlsx_file = os.path.join(tmpdir, "GL_Batch.xlsx")
+        conn = psycopg2.connect(**_db_config())
+        conn.autocommit = False
+        try:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                csv_file = os.path.join(tmpdir, "GL_Batch.csv")
+                xlsx_file = os.path.join(tmpdir, "GL_Batch.xlsx")
 
-            summary = export_gl_batch(
-                output_csv_path=csv_file,
-                output_xlsx_path=xlsx_file,
-            )
+                summary = export_gl_batch(
+                    output_csv_path=csv_file,
+                    output_xlsx_path=xlsx_file,
+                    connection=conn,
+                )
 
-            self.assertTrue(summary["is_balanced"])
-            self.assertGreater(summary["line_count"], 0)
-            self.assertGreater(summary["total_debit_eur"], 0.0)
-            self.assertAlmostEqual(
-                summary["total_debit_eur"],
-                summary["total_credit_eur"],
-                places=2,
-            )
-            self.assertTrue(os.path.exists(csv_file))
-            self.assertTrue(os.path.exists(xlsx_file))
+                self.assertTrue(summary["is_balanced"])
+                self.assertGreater(summary["line_count"], 0)
+                self.assertGreater(summary["total_debit_eur"], 0.0)
+                self.assertAlmostEqual(
+                    summary["total_debit_eur"],
+                    summary["total_credit_eur"],
+                    places=2,
+                )
+                self.assertTrue(os.path.exists(csv_file))
+                self.assertTrue(os.path.exists(xlsx_file))
 
-            # Verify CSV parses cleanly and sums balance
-            with open(csv_file, "r", encoding="utf-8") as f:
-                rows = list(csv.DictReader(f))
-            self.assertEqual(len(rows), summary["line_count"])
-            csv_d = round(sum(float(r["debit_eur"]) for r in rows), 2)
-            csv_c = round(sum(float(r["credit_eur"]) for r in rows), 2)
-            self.assertAlmostEqual(csv_d, csv_c, places=2)
+                # Verify CSV parses cleanly and sums balance
+                with open(csv_file, "r", encoding="utf-8") as f:
+                    rows = list(csv.DictReader(f))
+                self.assertEqual(len(rows), summary["line_count"])
+                csv_d = round(sum(float(r["debit_eur"]) for r in rows), 2)
+                csv_c = round(sum(float(r["credit_eur"]) for r in rows), 2)
+                self.assertAlmostEqual(csv_d, csv_c, places=2)
 
-            # Verify Excel workbook contains all 3 USALI sheets
-            wb = openpyxl.load_workbook(xlsx_file)
-            self.assertEqual(
-                wb.sheetnames,
-                ["GL_Journal_Lines", "Trial_Balance_Summary", "USALI_Chart_of_Accounts"],
-            )
+                # Verify Excel workbook contains all 3 USALI sheets
+                wb = openpyxl.load_workbook(xlsx_file)
+                self.assertEqual(
+                    wb.sheetnames,
+                    ["GL_Journal_Lines", "Trial_Balance_Summary", "USALI_Chart_of_Accounts"],
+                )
+        finally:
+            conn.rollback()
+            conn.close()
 
 
 class TestPropertyBenchmarkAndCLI(unittest.TestCase):
@@ -260,9 +259,16 @@ class TestFastAPIV43Accounting(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.env_patch = patch.dict(
+            os.environ,
+            {"AUDIT_API_KEY": "ci-test-only-key"},
+            clear=False,
+        )
+        cls.env_patch.start()
+        cls.addClassCleanup(cls.env_patch.stop)
         cls.client = TestClient(app)
         cls.valid_headers = {
-            "X-API-Key": os.getenv("AUDIT_API_KEY", "hotel-audit-dev-key-2026")
+            "X-API-Key": "ci-test-only-key"
         }
 
     def test_05_v43_accounting_endpoints_security_and_payloads(self):

@@ -10,6 +10,7 @@ Run locally:
 """
 
 import os
+import secrets
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -28,12 +29,19 @@ api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
 
 
 def get_expected_api_key() -> str:
-    return os.getenv("AUDIT_API_KEY", "hotel-audit-dev-key-2026")
+    configured_key = os.getenv("AUDIT_API_KEY")
+    if configured_key is None or not configured_key.strip():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AUDIT_API_KEY is not configured on the server.",
+        )
+    return configured_key
 
 
 def verify_api_key(api_key: Optional[str] = Security(api_key_header)) -> str:
     """Validate X-API-Key header against configured AUDIT_API_KEY."""
-    if not api_key or api_key != get_expected_api_key():
+    expected_key = get_expected_api_key()
+    if not api_key or not secrets.compare_digest(api_key, expected_key):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing X-API-Key header.",

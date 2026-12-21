@@ -47,7 +47,7 @@ services:
       PGDATABASE: ${PGDATABASE:-inventory_db}
       PGUSER: ${PGUSER:-postgres}
       PGPASSWORD: ${PGPASSWORD:-postgres}
-      AUDIT_API_KEY: ${AUDIT_API_KEY:-hotel-audit-dev-key-2026}
+      AUDIT_API_KEY: ${AUDIT_API_KEY:?Set AUDIT_API_KEY in .env}
     ports:
       - "8000:8000"
 

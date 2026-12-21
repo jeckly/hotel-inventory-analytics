@@ -16,6 +16,7 @@ Run:
 import math
 import os
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
 import psycopg2
@@ -35,6 +36,13 @@ class TestCryptographicAuditLedger(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.env_patch = patch.dict(
+            os.environ,
+            {"AUDIT_API_KEY": "ci-test-only-key"},
+            clear=False,
+        )
+        cls.env_patch.start()
+        cls.addClassCleanup(cls.env_patch.stop)
         cls.db_config = {
             "host": os.getenv("PGHOST", "localhost"),
             "port": int(os.getenv("PGPORT", "5432")),
@@ -187,7 +195,7 @@ class TestFastAPIMicroservice(unittest.TestCase):
     def setUpClass(cls):
         cls.client = TestClient(app)
         cls.valid_headers = {
-            "X-API-Key": os.getenv("AUDIT_API_KEY", "hotel-audit-dev-key-2026")
+            "X-API-Key": "ci-test-only-key"
         }
 
     def test_05_health_and_api_key_security(self):
