@@ -193,6 +193,13 @@ class TestFastAPIMicroservice(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.env_patch = patch.dict(
+            os.environ,
+            {"AUDIT_API_KEY": "ci-test-only-key"},
+            clear=False,
+        )
+        cls.env_patch.start()
+        cls.addClassCleanup(cls.env_patch.stop)
         cls.client = TestClient(app)
         cls.valid_headers = {
             "X-API-Key": "ci-test-only-key"
